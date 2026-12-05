@@ -1,22 +1,32 @@
-# Sjónabók posters (private). Print-ready posters set from the charts that the
-# public digitiser (sjonabok/digitiser, submodule digitiser/) reads and measures.
+# Sjónabók posters (private). Print-ready posters set from the charts in
+# sjonabok/data (submodule data/, which pins every dataset repo at data/<id>),
+# read and measured by the public digitiser (sjonabok/digitiser, submodule
+# digitiser/, used for its code only).
 # The print PDFs stay in this repository; only web-friendly pictures go on
 # sjonabok.github.io (make web).
 #
-# make init     : fetch the digitiser submodule (not recursive)
-# make patterns : the digitiser assembles the charts from its dataset repos
-# make posters  : vector PDF + PNG preview per format and language -> out/
+# make all      : layouts (long: Gurobi + local search) then posters, mock-ups, web
+# make init     : fetch digitiser/, data/ and the dataset repos in data/ (never
+#                 --recursive)
+# make patterns : the digitiser assembles the charts from data/
+# make layouts  : poster layouts -> layouts/*.csv (commit them): bands by Gurobi
+#                 (needs gurobipy and a licence), motifs and alphabets by local
+#                 search; LAYOUT_TIME seconds each, best so far saved hourly
+# make posters  : bands, motifs and alphabets posters, vector PDF + PNG preview
+#                 per format and language -> out/
 # make mockups  : each poster in a drawn frame with a white mount -> out/
 # make web      : WebP copies of the framed posters into the site's img/posters
-# make layout   : optimise the Explore page's overview layouts (bands: Gurobi,
+# make overview : optimise the Explore page's overview layouts (bands: Gurobi,
 #                 needs gurobipy and a licence; motifs: local search) and write
 #                 them into digitiser/gallery/layout/ (commit them there by PR)
 # make clean
 
 DIGITISER ?= digitiser
-SITE ?= ../sjonabok.github.io
+DATA ?= $(CURDIR)/data
+# the site checkout (sjonabok/sjonabok.github.io), next to this one
+SITE ?= $(firstword $(wildcard ../gallery ../sjonabok.github.io) ../sjonabok.github.io)
 OUT ?= out
-# Formats (scripts/poster_bands.py FORMATS): ikea50x70-a2 = A2 sheet for an IKEA
+# Formats (scripts/posters.py FORMATS): ikea50x70-a2 = A2 sheet for an IKEA
 # 50x70 frame with its own mount (opening about 39x49 cm); rodalm-a1 = A1 for
 # RÖDALM 61x91 with its own mount (49x69); a2 = A2 for a mount cut to 40x56.3;
 # 50x70 = 50x70 cm print for RÖDALM's mount.
@@ -26,6 +36,11 @@ LANGS ?= en is
 # colour, the others in the colours next to it (+1, -1, then +-2 balancing the
 # cells); shades = lighter shades of the manuscript's colour.
 MULTI ?= cyclic
+# Columns of bands: empty = the number that gives the largest cells (bands as
+# long as the cell size allows, at least two repeats of the widest band);
+# make layouts tries Gurobi on that number and its neighbours
+BAND_COLUMNS ?=
+BANDCOLS = $(if $(BAND_COLUMNS),--band-columns $(BAND_COLUMNS))
 DPI ?= 72
 JOST ?= $(SITE)/styles/jost/jost-latin-wght-normal.woff2
 WEB ?= $(SITE)/img/posters
@@ -34,38 +49,49 @@ WEB_WIDTH ?= 900
 # poster into that photo (keep the photo out of the repository)
 MOCKUP_FORMAT ?= ikea50x70-a2
 PACK_TIME ?= 600
+LAYOUT_TIME ?= 1800
+SHEETS ?= bands motifs alphabets
+PATTERNS = $(DIGITISER)/patterns
+CHARTS = $(PATTERNS)/min --extra $(PATTERNS)/colour --alphabets $(PATTERNS)/alphabets
 
 export DIGITISER
 
 init:
-	git submodule update --init --depth 1 $(DIGITISER)
+	git submodule update --init --depth 1 $(DIGITISER) data
+	git -C data submodule update --init --depth 1
 
 patterns:
-	@test -f $(DIGITISER)/Makefile || $(MAKE) init
-	$(MAKE) -C $(DIGITISER) patterns
+	@test -f $(DIGITISER)/Makefile -a -f data/thjms1105/books/charts.csv || "$(MAKE)" init
+	"$(MAKE)" -C $(DIGITISER) patterns DATA_DIR="$(DATA)"
 
 posters: patterns
-	python3 scripts/poster_bands.py $(DIGITISER)/patterns/min $(OUT) --extra $(DIGITISER)/patterns/colour \
+	python3 scripts/posters.py $(CHARTS) $(OUT) $(foreach s,$(SHEETS),--sheet $(s)) \
 		$(foreach f,$(FORMATS),--format $(f)) $(foreach l,$(LANGS),--lang $(l)) \
-		--font $(JOST) --multi $(MULTI) --png $(DPI)
+		--font $(JOST) --multi $(MULTI) --png $(DPI) $(BANDCOLS)
 
 mockups: posters
-	for f in $(FORMATS); do for l in $(LANGS); do \
-		python3 scripts/poster_mockup.py $(OUT)/poster-bands-$$f-$$l.png $$f $(OUT)/poster-bands-$$f-$$l-framed.png --dpi $(DPI); \
-	done; done
+	for s in $(SHEETS); do for f in $(FORMATS); do for l in $(LANGS); do \
+		python3 scripts/poster_mockup.py $(OUT)/poster-$$s-$$f-$$l.png $$f $(OUT)/poster-$$s-$$f-$$l-framed.png --dpi $(DPI); \
+	done; done; done
 	$(if $(MOCKUP_PHOTO),python3 scripts/poster_mockup.py $(OUT)/poster-bands-$(MOCKUP_FORMAT)-en.png $(MOCKUP_FORMAT) \
 		$(OUT)/poster-bands-$(MOCKUP_FORMAT)-en-photo.png --photo $(MOCKUP_PHOTO))
 
 web: mockups
 	python3 scripts/web_images.py $(OUT) $(WEB) --width $(WEB_WIDTH)
 
-layout: patterns
-	$(MAKE) -C $(DIGITISER) gallery-data
+all: layouts web
+
+layouts: patterns
+	python3 scripts/poster_layout.py $(CHARTS) layouts $(foreach s,$(SHEETS),--sheet $(s)) \
+		--format $(firstword $(FORMATS)) --time $(LAYOUT_TIME) $(BANDCOLS)
+
+overview: patterns
+	"$(MAKE)" -C $(DIGITISER) gallery-data DATA_DIR="$(DATA)"
 	python3 scripts/pack_overview.py bands  $(DIGITISER)/gallery/patterns/overview-band-items.csv  $(DIGITISER)/gallery/layout/bands.csv  --time $(PACK_TIME)
 	python3 scripts/pack_overview.py motifs $(DIGITISER)/gallery/patterns/overview-motif-items.csv $(DIGITISER)/gallery/layout/motifs.csv --time $(PACK_TIME) --rainbow 1
-	$(MAKE) -C $(DIGITISER) gallery-data
+	"$(MAKE)" -C $(DIGITISER) gallery-data DATA_DIR="$(DATA)"
 
 clean:
 	rm -rf $(OUT) build
 
-.PHONY: init patterns posters mockups web layout clean
+.PHONY: all init patterns layouts posters mockups web overview clean

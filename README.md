@@ -4,9 +4,19 @@ Print-ready posters set from Íslensk sjónabók, and the layout optimisation
 (Gurobi) behind the overview sheets on the
 [Explore page](https://sjonabok.github.io/explore.html).
 
-The charts come from the public digitiser, [sjonabok/digitiser](https://github.com/sjonabok/digitiser),
-pinned here as the submodule `digitiser/`. This repository is private: the print
+The charts come from [sjonabok/data](https://github.com/sjonabok/data) (submodule `data/`,
+which pins every dataset repo at `data/<id>`). The public digitiser,
+[sjonabok/digitiser](https://github.com/sjonabok/digitiser) (submodule `digitiser/`), supplies
+the code that assembles and measures them. This repository is private: the print
 PDFs stay here, and only web-friendly pictures of the posters go on the site.
+
+## The posters
+
+Three posters, each in English and Icelandic: **bands**, **motifs** (motifs,
+rosettes and one-off bands at their own size) and **alphabets** (whole alphabet
+sheets). Motifs and alphabets are packed to the shape of the space between the
+poster's header and footer (about 34x32 cm on the A2) by `make layouts`; the
+layouts are committed in `layouts/`. Without them the posters use a quick packing.
 
 ## The band poster
 
@@ -27,11 +37,13 @@ English and Icelandic.
 
 ## Make
 
-    make init                         # digitiser submodule (not recursive)
-    make posters                      # out/poster-bands-<format>-<lang>.pdf + .png
+    make all                          # layouts (long) + posters + mock-ups + web previews
+    make init                         # digitiser/, data/ and the datasets in it (never --recursive)
+    make layouts LAYOUT_TIME=3600     # bands: Gurobi; motifs, alphabets: local search -> layouts/
+    make posters                      # out/poster-<sheet>-<format>-<lang>.pdf + .png
     make mockups                      # out/...-framed.png, a drawn black frame with mount
     make web SITE=../sjonabok.github.io   # WebP previews into the site's img/posters
-    make layout                       # Gurobi overview layouts -> digitiser/gallery/layout/
+    make overview                     # Explore page overview layouts -> digitiser/gallery/layout/
 
 Options: `FORMATS`, `LANGS`, `MULTI`, `DPI`, `JOST` (the site's Jost WOFF2;
 Helvetica without it), `MOCKUP_PHOTO`.

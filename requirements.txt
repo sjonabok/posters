@@ -5,5 +5,5 @@ brotli
 pypdfium2
 Pillow
 numpy
-# make layout only:
-# gurobipy
+# make layouts (band columns); needs a Gurobi licence, the free pip one is too small:
+gurobipy
