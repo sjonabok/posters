@@ -143,8 +143,8 @@ class Band:
             return RepeatUnit.tile(unit, 0, length)
         ys, xs = np.nonzero(p.matrix)
         t = vals[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
-        if not p.repeats():
-            return t[:, :length]
+        if not p.repeats():                  # a one-off band: laid flat, as drawn, cut to length
+            return (t.T if p.kind == "vertical band" else t)[:, :length]
         r = p.repeat
         h = t.T if r.axis == "y" else t
         unit = np.roll(h, -r.phase, axis=1)[:, :r.period]
@@ -194,7 +194,7 @@ class Corpus:
             p.measure()
             if p.alphabet:
                 self.sheets["alphabets"].append(Shape(p))
-            elif p.is_band():
+            elif p.kind in ("border", "edging", "vertical band"):
                 self.sheets["bands"].append(Band(p, length))
             else:
                 self.sheets["motifs"].append(Shape(p))
@@ -473,10 +473,10 @@ class Words:
             unknown="place unknown",
             now_in="now in {place}",
             caption={
-                "bands": ("Every band that repeats in the ten Icelandic manuscripts of Íslensk sjónabók: borders, "
-                          "edgings and upright bands laid flat, each repeated to {length} stitches. "),
-                "motifs": ("Every motif, rosette and one-off band in the ten Icelandic manuscripts of Íslensk "
-                           "sjónabók, each at its own size and packed tightly. "),
+                "bands": ("Every band in the ten Icelandic manuscripts of Íslensk sjónabók: borders, edgings and "
+                          "upright bands laid flat, those that repeat repeated to {length} stitches. "),
+                "motifs": ("Every motif and rosette in the ten Icelandic manuscripts of Íslensk sjónabók, each at "
+                           "its own size and packed tightly. "),
                 "alphabets": ("Every alphabet sheet in the ten Icelandic manuscripts of Íslensk sjónabók, whole "
                               "and packed tightly. "),
             },
@@ -500,10 +500,10 @@ class Words:
             unknown="staður óþekktur",
             now_in="nú í {place}",
             caption={
-                "bands": ("Allir bekkir sem endurtaka sig í tíu íslenskum handritum Íslenskrar sjónabókar, lagðir "
-                          "flatir og hver endurtekinn í {length} spor. "),
-                "motifs": ("Öll mynstur, rósir og stakir bekkir úr tíu íslenskum handritum Íslenskrar sjónabókar, "
-                           "hvert í sinni stærð og þétt raðað. "),
+                "bands": ("Allir bekkir úr tíu íslenskum handritum Íslenskrar sjónabókar, lagðir flatir; þeir sem "
+                          "endurtaka sig eru endurteknir í {length} spor. "),
+                "motifs": ("Öll mynstur og rósir úr tíu íslenskum handritum Íslenskrar sjónabókar, hvert í sinni "
+                           "stærð og þétt raðað. "),
                 "alphabets": ("Allar stafrófssíður úr tíu íslenskum handritum Íslenskrar sjónabókar, heilar og "
                               "þétt raðaðar. "),
             },
