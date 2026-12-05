@@ -194,7 +194,7 @@ class Corpus:
             p.measure()
             if p.alphabet:
                 self.sheets["alphabets"].append(Shape(p))
-            elif p.kind in ("border", "edging", "vertical band"):
+            elif p.kind in ("border", "edging", "vertical band") and p.repeats():   # a border repeats; one-offs are motifs
                 self.sheets["bands"].append(Band(p, length))
             else:
                 self.sheets["motifs"].append(Shape(p))
@@ -289,10 +289,20 @@ class Block:
 class BandBlock(Block):
     """Bands in columns; the number of columns that gives the largest cells."""
 
-    def __init__(self, bands, length, manuscripts, band_gap=3, column_gap=7, layout_path=None):
+    def __init__(self, bands, length, manuscripts, band_gap=3, column_gap=7, layout_path=None, columns=None):
         super().__init__(bands)
         self.length, self.ms, self.band_gap, self.column_gap = length, manuscripts, band_gap, column_gap
+        self.want = columns          # fixed number of columns: the bands get shorter instead
         self.layout = self.read(layout_path) if layout_path else None
+
+    def shorten(self, columns, box_w, cell):
+        """Show each band over fewer cells, so that `columns` columns of
+        cells this size fit across the box (the bands are redrawn)."""
+        length = int((box_w / cell - (columns - 1) * self.column_gap) / columns)
+        if length < self.length:
+            self.length = length
+            for b in self.items:
+                b.strip = Band.values(b.p, length)
 
     def read(self, path):
         """Column per band from a Gurobi run (poster_layout.py --sheet bands),
@@ -336,21 +346,29 @@ class BandBlock(Block):
             K, packed = self.from_layout()
             cells_w = K * self.length + (K - 1) * self.column_gap
             cells_h = max(placed[-1][1] + placed[-1][0].rows for placed in packed if placed)
+            if self.want:
+                self.shorten(K, box_w, room / cells_h)
+                cells_w = K * self.length + (K - 1) * self.column_gap
             return (min(box_w / cells_w, room / cells_h), cells_w, cells_h,
                     [(b.source, b.strip, ci * (self.length + self.column_gap), y)
                      for ci, placed in enumerate(packed) for b, y in placed])
-        for columns in range(4, 14):
+        for columns in ([self.want] if self.want else range(4, 14)):
             packed = ColumnPacker(columns, self.band_gap).pack(groups)
             cells_w = columns * self.length + (columns - 1) * self.column_gap
             cells_h = max(placed[-1][1] + placed[-1][0].rows for placed in packed if placed)
             cell = box_w / cells_w
-            if cells_h * cell <= room and (best is None or cell > best[0]):
+            if self.want and cells_h * cell > room:
+                cell = room / cells_h       # as tall as the opening allows ...
+                self.shorten(columns, box_w, cell)   # ... and the bands cut to fit across
+                cells_w = columns * self.length + (columns - 1) * self.column_gap
+            if cells_h * cell <= room * 1.0001 and (best is None or cell > best[0]):
                 best = (cell, cells_w, cells_h,
                         [(b.source, b.strip, ci * (self.length + self.column_gap), y)
                          for ci, placed in enumerate(packed) for b, y in placed])
         if best is None:
             raise SystemExit("the bands do not fit in the opening")
         self.columns = round((best[1] + self.column_gap) / (self.length + self.column_gap))
+        print(f"bands: {self.columns} columns, cell {best[0]:.3f}, height used {best[2] * best[0] / room:.0%}")
         return best
 
 
@@ -474,7 +492,7 @@ class Words:
             now_in="now in {place}",
             caption={
                 "bands": ("Every band in the ten Icelandic manuscripts of Íslensk sjónabók: borders, edgings and "
-                          "upright bands laid flat, those that repeat repeated to {length} stitches. "),
+                          "upright bands laid flat, each repeated to {length} stitches. "),
                 "motifs": ("Every motif and rosette in the ten Icelandic manuscripts of Íslensk sjónabók, each at "
                            "its own size and packed tightly. "),
                 "alphabets": ("Every alphabet sheet in the ten Icelandic manuscripts of Íslensk sjónabók, whole "
@@ -486,8 +504,8 @@ class Words:
             shades="Patterns with several kinds of stitch are shown in shades of their colour.",
             credit=("Originals: Þjóðminjasafn Íslands, Reykjavík, and Nationalmuseet, Copenhagen (public domain), published in "
                     "Íslensk sjónabók (Heimilisiðnaðarfélag Íslands, Listaháskóli Íslands, Þjóðminjasafn Íslands, "
-                    "2009). Digitised by HiDef Textiles. Arrangement CC BY 4.0 Helga Ingimundardóttir, Háskóli "
-                    "Íslands. www.sjonabok.github.io"),
+                    "2009). Digitised by HiDef Textiles. Arrangement CC BY 4.0 Helga Ingimundardóttir. HiDef "
+                    "Textiles, University of Iceland. www.sjonabok.github.io"),
             places={},
         ),
         "is": dict(
@@ -500,8 +518,8 @@ class Words:
             unknown="staður óþekktur",
             now_in="nú í {place}",
             caption={
-                "bands": ("Allir bekkir úr tíu íslenskum handritum Íslenskrar sjónabókar, lagðir flatir; þeir sem "
-                          "endurtaka sig eru endurteknir í {length} spor. "),
+                "bands": ("Allir bekkir úr tíu íslenskum handritum Íslenskrar sjónabókar, lagðir flatir, hver "
+                          "endurtekinn í {length} spor. "),
                 "motifs": ("Öll mynstur og rósir úr tíu íslenskum handritum Íslenskrar sjónabókar, hvert í sinni "
                            "stærð og þétt raðað. "),
                 "alphabets": ("Allar stafrófssíður úr tíu íslenskum handritum Íslenskrar sjónabókar, heilar og "
@@ -513,8 +531,8 @@ class Words:
             shades="Mynstur með fleiri en eina gerð spora eru sýnd í ljósari tónum síns litar.",
             credit=("Frumrit: Þjóðminjasafn Íslands og Nationalmuseet, Kaupmannahöfn (almenningseign), birt í "
                     "Íslenskri sjónabók (Heimilisiðnaðarfélag Íslands, Listaháskóli Íslands, Þjóðminjasafn Íslands, "
-                    "2009). Skráð stafrænt af HiDef textíll. Uppsetning CC BY 4.0 Helga Ingimundardóttir, "
-                    "Háskóli Íslands. www.sjonabok.github.io"),
+                    "2009). Skráð stafrænt af HiDef textíll. Uppsetning CC BY 4.0 Helga Ingimundardóttir. "
+                    "HiDef textíll, Háskóli Íslands. www.sjonabok.github.io"),
             places={"Copenhagen": "Kaupmannahöfn"},
         ),
     }
@@ -772,7 +790,7 @@ class Poster:
             self.text(c, tx, gy - 11.2 * k, place, self.fonts["light"], 4.0 * k, color=GREY)
         # caption and credit
         cy = y - 70 * k
-        caption = self.words["caption"][self.sheet].format(length=self.length) + self.words["order"] + self.words[self.multi]
+        caption = self.words["caption"][self.sheet].format(length=getattr(self.block, "length", self.length)) + self.words["order"] + self.words[self.multi]
         cy = self.paragraph(c, x0, cy, width, caption, self.fonts["regular"], 4.4 * k, 6.4 * k)
         credit = self.words["credit"]
         return self.paragraph(c, x0, cy - 3 * k, width, credit, self.fonts["light"], 3.5 * k, 5.0 * k,
@@ -820,6 +838,8 @@ def main():
     ap.add_argument("--lang", action="append", choices=sorted(Words.TEXT),
                     help="language of the text (repeatable; default en and is)")
     ap.add_argument("--png", type=float, metavar="DPI", help="also draw a PNG preview of each PDF at DPI (pypdfium2)")
+    ap.add_argument("--band-columns", type=int, help="columns of bands (default: as many as give the largest cells "
+                    "at full length); fewer columns make the bands bigger and shorter")
     ap.add_argument("--suffix", default="", help="added to the file names")
     ap.add_argument("--font", help="Jost variable WOFF2 (the site's styles/jost/jost-latin-wght-normal.woff2)")
     args = ap.parse_args()
@@ -835,7 +855,8 @@ def main():
             print(f"no {sheet}: skipped")
             continue
         if sheet == "bands":
-            block = BandBlock(items, args.length, ms, layout_path=Path(args.layouts) / "bands.csv")
+            block = BandBlock(items, args.length, ms, layout_path=Path(args.layouts) / "bands.csv",
+                              columns=args.band_columns)
         else:
             w, h = Poster(Block(items), sheet, ms, fonts).box(FORMATS[(args.format or ["ikea50x70-a2"])[0]])
             block = ShapeBlock(items, Path(args.layouts) / f"{sheet}.csv", aspect=h / w)

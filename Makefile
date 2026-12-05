@@ -36,6 +36,9 @@ LANGS ?= en is
 # colour, the others in the colours next to it (+1, -1, then +-2 balancing the
 # cells); shades = lighter shades of the manuscript's colour.
 MULTI ?= cyclic
+# Columns of bands: 7 gives bigger bands than the 8 that fit at full length
+# (6 is smaller again: the opening's height runs out)
+BAND_COLUMNS ?= 7
 DPI ?= 72
 JOST ?= $(SITE)/styles/jost/jost-latin-wght-normal.woff2
 WEB ?= $(SITE)/img/posters
@@ -62,7 +65,7 @@ patterns:
 posters: patterns
 	python3 scripts/posters.py $(CHARTS) $(OUT) $(foreach s,$(SHEETS),--sheet $(s)) \
 		$(foreach f,$(FORMATS),--format $(f)) $(foreach l,$(LANGS),--lang $(l)) \
-		--font $(JOST) --multi $(MULTI) --png $(DPI)
+		--font $(JOST) --multi $(MULTI) --png $(DPI) --band-columns $(BAND_COLUMNS)
 
 mockups: posters
 	for s in $(SHEETS); do for f in $(FORMATS); do for l in $(LANGS); do \
@@ -78,7 +81,7 @@ all: layouts web
 
 layouts: patterns
 	python3 scripts/poster_layout.py $(CHARTS) layouts $(foreach s,$(SHEETS),--sheet $(s)) \
-		--format $(firstword $(FORMATS)) --time $(LAYOUT_TIME)
+		--format $(firstword $(FORMATS)) --time $(LAYOUT_TIME) --band-columns $(BAND_COLUMNS)
 
 overview: patterns
 	"$(MAKE)" -C $(DIGITISER) gallery-data DATA_DIR="$(DATA)"

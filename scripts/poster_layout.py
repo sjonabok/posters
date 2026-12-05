@@ -37,6 +37,7 @@ def main():
     ap.add_argument("--format", default="ikea50x70-a2", choices=sorted(P.FORMATS))
     ap.add_argument("--time", type=float, default=600, help="seconds of local search per sheet")
     ap.add_argument("--checkpoint", type=float, default=3600)
+    ap.add_argument("--band-columns", type=int, help="columns of bands (as posters.py --band-columns)")
     ap.add_argument("--rainbow", type=float, default=1.0)
     ap.add_argument("--slack", type=float, default=1.06,
                     help="start this much taller than the box; the search then makes it shorter")
@@ -50,7 +51,7 @@ def main():
     fonts = P.Fonts(None)
     for sheet in sheets:
         if sheet == "bands":
-            bands = P.BandBlock(corpus.sheets["bands"], 116, ms)
+            bands = P.BandBlock(corpus.sheets["bands"], 116, ms, columns=args.band_columns)
             w, h = P.Poster(bands, sheet, ms, fonts).box(P.FORMATS[args.format])
             bands.fit(w, h)                                   # quick packing picks the number of columns
             if gp is None:

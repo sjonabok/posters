@@ -231,20 +231,37 @@ class MotifSearch:
         # where each source belongs, as a share of the height: the middle of
         # its share of the total area, sources in order from the top
         area = [a * b for a, b in zip(self.w, self.h)]
-        total, cum, self.target = sum(area), 0, {}
+        total, cum, self.target, self.band = sum(area), 0, {}, {}
         for r in sorted(set(self.rank)):
             share = sum(a for a, k in zip(area, self.rank) if k == r) / total
             self.target[r] = cum + share / 2
+            self.band[r] = (cum, cum + share)
             cum += share
+        # every chart counts in the pull, small ones too (sqrt of area, not area)
+        self.weight = [math.sqrt(a) for a in area]
+
+    STRAY = 20      # score per cell a chart sits outside its manuscript's band
 
     def score(self, pos, height):
-        """Height, plus (with --rainbow) the mean distance of each chart's
-        middle from its source's place in the rainbow, area weighted."""
+        """Height, plus (with --rainbow) two colour terms. The pull: the mean
+        distance of each chart's middle from its manuscript's place in the
+        rainbow, weighted by the square root of its area so small charts
+        count too. The fence: each manuscript owns a horizontal band of the
+        sheet (its share of the area, in time order from the top); a chart
+        whose middle leaves that band, by more than half its own height,
+        costs STRAY per cell, so a red motif among the blues is never
+        worth the height it saves."""
         if not self.rainbow:
             return height
-        off = sum(self.w[i] * self.h[i] * abs(pos[i][1] + self.h[i] / 2 - self.target[self.rank[i]] * height)
-                  for i in range(len(pos)))
-        return height + self.rainbow * off / sum(a * b for a, b in zip(self.w, self.h))
+        pull = stray = 0.0
+        for i in range(len(pos)):
+            mid = pos[i][1] + self.h[i] / 2
+            r = self.rank[i]
+            pull += self.weight[i] * abs(mid - self.target[r] * height)
+            lo, hi = self.band[r]
+            slack = self.h[i] / 2
+            stray += max(0.0, lo * height - slack - mid, mid - hi * height - slack)
+        return height + self.rainbow * (pull / sum(self.weight) + self.STRAY * stray)
 
     def place(self, order):
         """Positions and height of a column-skyline packing of order: each
@@ -285,9 +302,38 @@ class MotifSearch:
             down[i] = y
         return [(x, (y + d) // 2) for (x, y), d in zip(pos, down)]
 
+    def rows(self, i):
+        """For each row of chart i, its first and last column with stitches
+        (None for an empty row); outlines are taken column by column, as in
+        place, so a row runs between the outermost columns that cross it."""
+        out = []
+        for r in range(self.h[i]):
+            cols = [c for c in range(self.w[i]) if 0 <= self.top[i][c] <= r <= self.bottom[i][c]]
+            out.append((cols[0], cols[-1]) if cols else None)
+        return out
+
+    def centre(self, pos):
+        """Even out the space across each row too: every chart also gets its
+        rightmost position (pushed against the right edge, keeping y, the
+        rightmost chart first), and goes halfway between the two, so the
+        rows sit centred instead of packed to the left. Halfway between two
+        overlap-free layouts with the same left-to-right order cannot overlap."""
+        rows = {i: self.rows(i) for i in range(len(pos))}
+        wall = {}
+        right = [None] * len(pos)
+        for i in sorted(range(len(pos)), key=lambda i: -pos[i][0]):
+            x, y = pos[i]
+            shift = min(wall.get(y + r, self.W) - (x + span[1]) - 1
+                        for r, span in enumerate(rows[i]) if span)
+            right[i] = x + max(0, shift)
+            for r, span in enumerate(rows[i]):
+                if span:
+                    wall[y + r] = right[i] + span[0]
+        return [((x + rx) // 2, y) for (x, y), rx in zip(pos, right)]
+
     def save(self, out, order):
         pos, height = self.place(order)
-        pos = self.spread(pos, height, order)
+        pos = self.centre(self.spread(pos, height, order))
         write(out, ["id", "x", "y"], [(it["id"], *p) for it, p in zip(self.items, pos)])
         return height
 
