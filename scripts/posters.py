@@ -467,7 +467,7 @@ class Words:
         "en": dict(
             tldr="A sjónabók is a hand-drawn book of embroidery patterns. Here are the {noun} of ten, 1600s to 1800s.",
             noun={"bands": "bands", "motifs": "motifs", "alphabets": "alphabets"},
-            count="10 manuscripts",
+            count="{n} {items}, 1600s to 1800s",
             item="{when}, {n} {noun}",
             undated="undated",
             unknown="place unknown",
@@ -494,7 +494,7 @@ class Words:
             tldr="Sjónabók er handteiknuð bók með útsaumsmynstrum. Hér eru {noun} úr tíu, frá 17. til 19. öld.",
             noun={"bands": "bekkirnir", "motifs": "mynstrin", "alphabets": "stafrófin"},
             items={"bands": "bekkir", "motifs": "mynstur", "alphabets": "stafróf"},
-            count="10 handrit",
+            count="{n} {items}, 17. til 19. öld",
             item="{when}, {n} {noun}",
             undated="óársett",
             unknown="staður óþekktur",
@@ -729,7 +729,8 @@ class Poster:
     def draw_header(self, c, L):
         k, x, right, base = L["k"], L["left"], L["right"], L["title_base"]
         self.text(c, x, base, "Sjónabók", self.fonts["medium"], self.TITLE * k)
-        count = self.words["count"]
+        total = sum(self.block.count(r["source"]) for r in self.ms.rows)
+        count = self.words["count"].format(n=total, items=self.words.items(self.sheet))
         self.text(c, right, base, count, self.fonts["light"], 8.6 * k, align="right", color=GREY)
         tldr, size = self.words["tldr"].format(noun=self.words["noun"][self.sheet]), 8.6 * k          # one line: shrink to fit if needed
         size = min(size, size * (right - x) / pdfmetrics.stringWidth(tldr, self.fonts["light"], size))

@@ -51,8 +51,8 @@ init:
 	git submodule update --init --depth 1 $(DIGITISER)
 
 patterns:
-	@test -f $(DIGITISER)/Makefile || $(MAKE) init
-	$(MAKE) -C $(DIGITISER) patterns
+	@test -f $(DIGITISER)/Makefile || "$(MAKE)" init
+	"$(MAKE)" -C $(DIGITISER) patterns
 
 posters: patterns
 	python3 scripts/posters.py $(CHARTS) $(OUT) $(foreach s,$(SHEETS),--sheet $(s)) \
@@ -76,10 +76,10 @@ layouts: patterns
 		--format $(firstword $(FORMATS)) --time $(LAYOUT_TIME)
 
 overview: patterns
-	$(MAKE) -C $(DIGITISER) gallery-data
+	"$(MAKE)" -C $(DIGITISER) gallery-data
 	python3 scripts/pack_overview.py bands  $(DIGITISER)/gallery/patterns/overview-band-items.csv  $(DIGITISER)/gallery/layout/bands.csv  --time $(PACK_TIME)
 	python3 scripts/pack_overview.py motifs $(DIGITISER)/gallery/patterns/overview-motif-items.csv $(DIGITISER)/gallery/layout/motifs.csv --time $(PACK_TIME) --rainbow 1
-	$(MAKE) -C $(DIGITISER) gallery-data
+	"$(MAKE)" -C $(DIGITISER) gallery-data
 
 clean:
 	rm -rf $(OUT) build
