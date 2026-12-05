@@ -4,8 +4,10 @@ Print-ready posters set from Íslensk sjónabók, and the layout optimisation
 (Gurobi) behind the overview sheets on the
 [Explore page](https://sjonabok.github.io/explore.html).
 
-The charts come from the public digitiser, [sjonabok/digitiser](https://github.com/sjonabok/digitiser),
-pinned here as the submodule `digitiser/`. This repository is private: the print
+The charts come from [sjonabok/data](https://github.com/sjonabok/data) (submodule `data/`,
+which pins every dataset repo at `data/<id>`). The public digitiser,
+[sjonabok/digitiser](https://github.com/sjonabok/digitiser) (submodule `digitiser/`), supplies
+the code that assembles and measures them. This repository is private: the print
 PDFs stay here, and only web-friendly pictures of the posters go on the site.
 
 ## The posters
@@ -36,7 +38,7 @@ English and Icelandic.
 ## Make
 
     make all                          # layouts (long) + posters + mock-ups + web previews
-    make init                         # digitiser submodule (not recursive)
+    make init                         # digitiser/, data/ and the datasets in it (never --recursive)
     make layouts LAYOUT_TIME=3600     # bands: Gurobi; motifs, alphabets: local search -> layouts/
     make posters                      # out/poster-<sheet>-<format>-<lang>.pdf + .png
     make mockups                      # out/...-framed.png, a drawn black frame with mount

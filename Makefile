@@ -1,11 +1,14 @@
-# Sjónabók posters (private). Print-ready posters set from the charts that the
-# public digitiser (sjonabok/digitiser, submodule digitiser/) reads and measures.
+# Sjónabók posters (private). Print-ready posters set from the charts in
+# sjonabok/data (submodule data/, which pins every dataset repo at data/<id>),
+# read and measured by the public digitiser (sjonabok/digitiser, submodule
+# digitiser/, used for its code only).
 # The print PDFs stay in this repository; only web-friendly pictures go on
 # sjonabok.github.io (make web).
 #
 # make all      : layouts (long: Gurobi + local search) then posters, mock-ups, web
-# make init     : fetch the digitiser submodule (not recursive)
-# make patterns : the digitiser assembles the charts from its dataset repos
+# make init     : fetch digitiser/, data/ and the dataset repos in data/ (never
+#                 --recursive)
+# make patterns : the digitiser assembles the charts from data/
 # make layouts  : poster layouts -> layouts/*.csv (commit them): bands by Gurobi
 #                 (needs gurobipy and a licence), motifs and alphabets by local
 #                 search; LAYOUT_TIME seconds each, best so far saved hourly
@@ -19,6 +22,7 @@
 # make clean
 
 DIGITISER ?= digitiser
+DATA ?= $(CURDIR)/data
 # the site checkout (sjonabok/sjonabok.github.io), next to this one
 SITE ?= $(firstword $(wildcard ../gallery ../sjonabok.github.io) ../sjonabok.github.io)
 OUT ?= out
@@ -48,11 +52,12 @@ CHARTS = $(PATTERNS)/min --extra $(PATTERNS)/colour --alphabets $(PATTERNS)/alph
 export DIGITISER
 
 init:
-	git submodule update --init --depth 1 $(DIGITISER)
+	git submodule update --init --depth 1 $(DIGITISER) data
+	git -C data submodule update --init --depth 1
 
 patterns:
-	@test -f $(DIGITISER)/Makefile || "$(MAKE)" init
-	"$(MAKE)" -C $(DIGITISER) patterns
+	@test -f $(DIGITISER)/Makefile -a -f data/thjms1105/books/charts.csv || "$(MAKE)" init
+	"$(MAKE)" -C $(DIGITISER) patterns DATA_DIR="$(DATA)"
 
 posters: patterns
 	python3 scripts/posters.py $(CHARTS) $(OUT) $(foreach s,$(SHEETS),--sheet $(s)) \
@@ -76,10 +81,10 @@ layouts: patterns
 		--format $(firstword $(FORMATS)) --time $(LAYOUT_TIME)
 
 overview: patterns
-	"$(MAKE)" -C $(DIGITISER) gallery-data
+	"$(MAKE)" -C $(DIGITISER) gallery-data DATA_DIR="$(DATA)"
 	python3 scripts/pack_overview.py bands  $(DIGITISER)/gallery/patterns/overview-band-items.csv  $(DIGITISER)/gallery/layout/bands.csv  --time $(PACK_TIME)
 	python3 scripts/pack_overview.py motifs $(DIGITISER)/gallery/patterns/overview-motif-items.csv $(DIGITISER)/gallery/layout/motifs.csv --time $(PACK_TIME) --rainbow 1
-	"$(MAKE)" -C $(DIGITISER) gallery-data
+	"$(MAKE)" -C $(DIGITISER) gallery-data DATA_DIR="$(DATA)"
 
 clean:
 	rm -rf $(OUT) build

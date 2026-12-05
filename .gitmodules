@@ -1,3 +1,6 @@
 [submodule "digitiser"]
 	path = digitiser
 	url = https://github.com/sjonabok/digitiser.git
+[submodule "sjonabok-data"]
+	path = data
+	url = https://github.com/sjonabok/data.git
