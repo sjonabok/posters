@@ -465,9 +465,9 @@ class Words:
 
     TEXT = {
         "en": dict(
-            tldr="A sjónabók is a hand-drawn book of embroidery patterns. Here are the {noun} of ten, 1600s to 1800s.",
+            tldr="A sjónabók is a hand-drawn book of embroidery patterns. Here are {n} {items}, dated from 1600s to 1800s.",
             noun={"bands": "bands", "motifs": "motifs", "alphabets": "alphabets"},
-            count="{n} {items}, 1600s to 1800s",
+            count="{m} manuscripts",
             item="{when}, {n} {noun}",
             undated="undated",
             unknown="place unknown",
@@ -491,10 +491,10 @@ class Words:
             places={},
         ),
         "is": dict(
-            tldr="Sjónabók er handteiknuð bók með útsaumsmynstrum. Hér eru {noun} úr tíu, frá 17. til 19. öld.",
+            tldr="Sjónabók er handteiknuð bók með útsaumsmynstrum. Hér eru {n} {items}, frá 17. til 19. öld.",
             noun={"bands": "bekkirnir", "motifs": "mynstrin", "alphabets": "stafrófin"},
             items={"bands": "bekkir", "motifs": "mynstur", "alphabets": "stafróf"},
-            count="{n} {items}, 17. til 19. öld",
+            count="{m} handrit",
             item="{when}, {n} {noun}",
             undated="óársett",
             unknown="staður óþekktur",
@@ -726,13 +726,18 @@ class Poster:
                 round(ch * 255 + (255 - ch * 255) * t) for ch in (base.red, base.green, base.blue)))
         return out
 
+    def used(self):
+        """The manuscripts with at least one chart on this poster (no alphabets in 1960-60 or 6950)."""
+        return [r for r in self.ms.rows if self.block.count(r["source"])]
+
     def draw_header(self, c, L):
         k, x, right, base = L["k"], L["left"], L["right"], L["title_base"]
         self.text(c, x, base, "Sjónabók", self.fonts["medium"], self.TITLE * k)
-        total = sum(self.block.count(r["source"]) for r in self.ms.rows)
-        count = self.words["count"].format(n=total, items=self.words.items(self.sheet))
+        used = self.used()
+        count = self.words["count"].format(m=len(used))
+        total = sum(self.block.count(r["source"]) for r in used)
         self.text(c, right, base, count, self.fonts["light"], 8.6 * k, align="right", color=GREY)
-        tldr, size = self.words["tldr"].format(noun=self.words["noun"][self.sheet]), 8.6 * k          # one line: shrink to fit if needed
+        tldr, size = self.words["tldr"].format(n=total, items=self.words.items(self.sheet)), 8.6 * k          # one line: shrink to fit if needed
         size = min(size, size * (right - x) / pdfmetrics.stringWidth(tldr, self.fonts["light"], size))
         self.text(c, x, base - 15 * k, tldr, self.fonts["light"], size)
         c.setStrokeColor(INK)
@@ -750,7 +755,7 @@ class Poster:
         # legend: two rows of five
         per_row, col_w = 5, width / 5
         sw = 9 * k
-        for i, r in enumerate(self.ms.rows):
+        for i, r in enumerate(self.used()):             # number and colour stay those of all ten
             gx = x0 + (i % per_row) * col_w
             gy = y - 9 * k - (i // per_row) * 27 * k
             c.setFillColor(HexColor(r["color"]))
