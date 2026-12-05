@@ -484,7 +484,7 @@ class Words:
             cyclic=("In patterns with several kinds of stitch the main stitch keeps its colour and the others borrow "
                     "the colours of the manuscripts next to it."),
             shades="Patterns with several kinds of stitch are shown in shades of their colour.",
-            credit=("Originals: Þjóðminjasafn Íslands and Nationalmuseet, Copenhagen (public domain), published in "
+            credit=("Originals: Þjóðminjasafn Íslands, Reykjavík, and Nationalmuseet, Copenhagen (public domain), published in "
                     "Íslensk sjónabók (Heimilisiðnaðarfélag Íslands, Listaháskóli Íslands, Þjóðminjasafn Íslands, "
                     "2009). Digitised by HiDef Textiles. Arrangement CC BY 4.0 Helga Ingimundardóttir, Háskóli "
                     "Íslands. www.sjonabok.github.io"),
