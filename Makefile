@@ -19,7 +19,8 @@
 # make clean
 
 DIGITISER ?= digitiser
-SITE ?= ../sjonabok.github.io
+# the site checkout (sjonabok/sjonabok.github.io), next to this one
+SITE ?= $(firstword $(wildcard ../gallery ../sjonabok.github.io) ../sjonabok.github.io)
 OUT ?= out
 # Formats (scripts/posters.py FORMATS): ikea50x70-a2 = A2 sheet for an IKEA
 # 50x70 frame with its own mount (opening about 39x49 cm); rodalm-a1 = A1 for
