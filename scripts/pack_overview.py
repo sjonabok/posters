@@ -57,6 +57,8 @@ def write(path, fields, rows):
 class BandPacker:
     """Share each source's bands over the columns (see module docstring)."""
 
+    TALL = 10      # weight of the tallest column against the colour spreads
+
     def __init__(self, items, columns):
         self.items, self.K = items, columns
         self.h = [int(r["h"]) for r in items]
@@ -80,9 +82,11 @@ class BandPacker:
                             + gp.quicksum(self.h[i] * a[i, c] for i in range(n) if self.rank[i] == s))
                 m.addConstr(hi[s] >= C[s, c])
                 m.addConstr(lo[s] <= C[s, c])
-        # straight colour changes: small spread after every source; level
-        # bottom: the last spread counts double
-        m.setObjective(gp.quicksum(hi[s] - lo[s] for s in ranks) + (hi[ranks[-1]] - lo[ranks[-1]]),
+        # first the tallest column, as short as can be (it sets the cell size
+        # on a poster); then straight colour changes: a small spread after
+        # every source, the last spread counting double (level bottom)
+        m.setObjective(self.TALL * hi[ranks[-1]]
+                       + gp.quicksum(hi[s] - lo[s] for s in ranks) + (hi[ranks[-1]] - lo[ranks[-1]]),
                        GRB.MINIMIZE)
         # column symmetry: the first source fills columns in order of height
         first = [i for i in range(n) if self.rank[i] == ranks[0]]
@@ -92,9 +96,17 @@ class BandPacker:
         m.optimize()
         return [next(c for c in range(K) if a[i, c].X > 0.5) for i in range(n)]
 
+    def height(self, col):
+        """Height of the tallest column (gaps included) of an assignment."""
+        tops = [0] * self.K
+        for h, c in zip(self.h, col):
+            tops[c] += h
+        return max(tops)
+
     def run(self, out, time_limit):
         col = self.solve(time_limit)
         write(out, ["id", "column"], [(it["id"], c) for it, c in zip(self.items, col)])
+        return self.height(col)
 
 
 class MotifPacker:

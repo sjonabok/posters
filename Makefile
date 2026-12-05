@@ -36,9 +36,11 @@ LANGS ?= en is
 # colour, the others in the colours next to it (+1, -1, then +-2 balancing the
 # cells); shades = lighter shades of the manuscript's colour.
 MULTI ?= cyclic
-# Columns of bands: 7 gives bigger bands than the 8 that fit at full length
-# (6 is smaller again: the opening's height runs out)
-BAND_COLUMNS ?= 7
+# Columns of bands: empty = the number that gives the largest cells (bands as
+# long as the cell size allows, at least two repeats of the widest band);
+# make layouts tries Gurobi on that number and its neighbours
+BAND_COLUMNS ?=
+BANDCOLS = $(if $(BAND_COLUMNS),--band-columns $(BAND_COLUMNS))
 DPI ?= 72
 JOST ?= $(SITE)/styles/jost/jost-latin-wght-normal.woff2
 WEB ?= $(SITE)/img/posters
@@ -65,7 +67,7 @@ patterns:
 posters: patterns
 	python3 scripts/posters.py $(CHARTS) $(OUT) $(foreach s,$(SHEETS),--sheet $(s)) \
 		$(foreach f,$(FORMATS),--format $(f)) $(foreach l,$(LANGS),--lang $(l)) \
-		--font $(JOST) --multi $(MULTI) --png $(DPI) --band-columns $(BAND_COLUMNS)
+		--font $(JOST) --multi $(MULTI) --png $(DPI) $(BANDCOLS)
 
 mockups: posters
 	for s in $(SHEETS); do for f in $(FORMATS); do for l in $(LANGS); do \
@@ -81,7 +83,7 @@ all: layouts web
 
 layouts: patterns
 	python3 scripts/poster_layout.py $(CHARTS) layouts $(foreach s,$(SHEETS),--sheet $(s)) \
-		--format $(firstword $(FORMATS)) --time $(LAYOUT_TIME) --band-columns $(BAND_COLUMNS)
+		--format $(firstword $(FORMATS)) --time $(LAYOUT_TIME) $(BANDCOLS)
 
 overview: patterns
 	"$(MAKE)" -C $(DIGITISER) gallery-data DATA_DIR="$(DATA)"

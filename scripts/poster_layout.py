@@ -57,8 +57,23 @@ def main():
             if gp is None:
                 print("bands: gurobipy not installed; skipped (the posters use the quick column packing)")
                 continue
-            print(f"bands: {len(bands.items)} bands in {bands.columns} columns, Gurobi {args.time:.0f} s", flush=True)
-            BandPacker(bands.items_csv(), bands.columns).run(out / "bands.csv", args.time)
+            # Gurobi for the best number of columns and its neighbours; keep
+            # the one whose tallest column gives the largest cells
+            ks = [args.band_columns] if args.band_columns else [k for k in (bands.columns - 1, bands.columns,
+                                                                             bands.columns + 1) if k >= 2]
+            best = None
+            for k in ks:
+                print(f"bands: {len(bands.items)} bands in {k} columns, Gurobi {args.time / len(ks):.0f} s", flush=True)
+                trial = out / f"bands-{k}.csv"
+                tall = BandPacker(bands.items_csv(), k).run(trial, args.time / len(ks))
+                cell, length = bands.sized(k, tall - bands.band_gap, w, h)
+                print(f"bands: {k} columns: tallest {tall} cells, cell {cell:.3f} mm, {length} cells long", flush=True)
+                if best is None or cell > best[0]:
+                    best = (cell, k, trial)
+            best[2].replace(out / "bands.csv")
+            for k in ks:
+                (out / f"bands-{k}.csv").unlink(missing_ok=True)
+            print(f"bands: {best[1]} columns, cell {best[0]:.3f} mm -> {out / 'bands.csv'}", flush=True)
             continue
         shapes = corpus.sheets[sheet]
         w, h = P.Poster(P.Block(shapes), sheet, ms, fonts).box(P.FORMATS[args.format])

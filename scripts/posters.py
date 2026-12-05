@@ -292,14 +292,28 @@ class BandBlock(Block):
     def __init__(self, bands, length, manuscripts, band_gap=3, column_gap=7, layout_path=None, columns=None):
         super().__init__(bands)
         self.length, self.ms, self.band_gap, self.column_gap = length, manuscripts, band_gap, column_gap
-        self.want = columns          # fixed number of columns: the bands get shorter instead
+        self.want = columns          # fixed number of columns (default: the one with the largest cells)
+        # the bands run as long as the cell size allows, but always show at least
+        # two full repeats of the widest band
+        self.min_length = 2 * max(self.period(b) for b in bands)
         self.layout = self.read(layout_path) if layout_path else None
 
-    def shorten(self, columns, box_w, cell):
-        """Show each band over fewer cells, so that `columns` columns of
-        cells this size fit across the box (the bands are redrawn)."""
-        length = int((box_w / cell - (columns - 1) * self.column_gap) / columns)
-        if length < self.length:
+    def period(self, b):
+        """Cells in one repeat of band b."""
+        p = b.p
+        return int(p.unit_row["period"]) if p.unit_row else p.repeat.period
+
+    def sized(self, columns, cells_h, box_w, room):
+        """The largest cell for `columns` columns `cells_h` cells tall: as tall
+        as the opening allows, unless the bands would then be too short to
+        show two full repeats of the widest one. Returns (cell, length)."""
+        g = self.column_gap
+        cell = min(room / cells_h, box_w / (columns * self.min_length + (columns - 1) * g))
+        return cell, int((box_w / cell - (columns - 1) * g) / columns)
+
+    def redraw(self, length):
+        """Show each band over `length` cells."""
+        if length != self.length:
             self.length = length
             for b in self.items:
                 b.strip = Band.values(b.p, length)
@@ -340,36 +354,31 @@ class BandBlock(Block):
                 for b in self.items]
 
     def fit(self, box_w, room):
+        """Columns and band length that give the largest cells: the column
+        heights come from the Gurobi layout (layouts/bands.csv) if there is
+        one, else from the greedy ColumnPacker for each number of columns."""
         groups = [[b for b in self.items if b.source == r["source"]] for r in self.ms.rows]
-        best = None
         if self.layout:
             K, packed = self.from_layout()
-            cells_w = K * self.length + (K - 1) * self.column_gap
+            options = [(K, packed)]
+        else:
+            options = [(K, ColumnPacker(K, self.band_gap).pack(groups))
+                       for K in ([self.want] if self.want else range(3, 14))]
+        best = None
+        for K, packed in options:
             cells_h = max(placed[-1][1] + placed[-1][0].rows for placed in packed if placed)
-            if self.want:
-                self.shorten(K, box_w, room / cells_h)
-                cells_w = K * self.length + (K - 1) * self.column_gap
-            return (min(box_w / cells_w, room / cells_h), cells_w, cells_h,
-                    [(b.source, b.strip, ci * (self.length + self.column_gap), y)
-                     for ci, placed in enumerate(packed) for b, y in placed])
-        for columns in ([self.want] if self.want else range(4, 14)):
-            packed = ColumnPacker(columns, self.band_gap).pack(groups)
-            cells_w = columns * self.length + (columns - 1) * self.column_gap
-            cells_h = max(placed[-1][1] + placed[-1][0].rows for placed in packed if placed)
-            cell = box_w / cells_w
-            if self.want and cells_h * cell > room:
-                cell = room / cells_h       # as tall as the opening allows ...
-                self.shorten(columns, box_w, cell)   # ... and the bands cut to fit across
-                cells_w = columns * self.length + (columns - 1) * self.column_gap
-            if cells_h * cell <= room * 1.0001 and (best is None or cell > best[0]):
-                best = (cell, cells_w, cells_h,
-                        [(b.source, b.strip, ci * (self.length + self.column_gap), y)
-                         for ci, placed in enumerate(packed) for b, y in placed])
-        if best is None:
-            raise SystemExit("the bands do not fit in the opening")
-        self.columns = round((best[1] + self.column_gap) / (self.length + self.column_gap))
-        print(f"bands: {self.columns} columns, cell {best[0]:.3f}, height used {best[2] * best[0] / room:.0%}")
-        return best
+            cell, length = self.sized(K, cells_h, box_w, room)
+            if best is None or cell > best[0]:
+                best = (cell, K, length, cells_h, packed)
+        cell, K, length, cells_h, packed = best
+        self.redraw(length)
+        self.columns = K
+        cells_w = K * length + (K - 1) * self.column_gap
+        print(f"bands: {K} columns, {length} cells long (two repeats need {self.min_length}), cell {cell:.3f}, "
+              f"height used {cells_h * cell / room:.0%}, width used {cells_w * cell / box_w:.0%}")
+        return (cell, cells_w, cells_h,
+                [(b.source, b.strip, ci * (length + self.column_gap), y)
+                 for ci, placed in enumerate(packed) for b, y in placed])
 
 
 class ShapeBlock(Block):
@@ -838,8 +847,7 @@ def main():
     ap.add_argument("--lang", action="append", choices=sorted(Words.TEXT),
                     help="language of the text (repeatable; default en and is)")
     ap.add_argument("--png", type=float, metavar="DPI", help="also draw a PNG preview of each PDF at DPI (pypdfium2)")
-    ap.add_argument("--band-columns", type=int, help="columns of bands (default: as many as give the largest cells "
-                    "at full length); fewer columns make the bands bigger and shorter")
+    ap.add_argument("--band-columns", type=int, help="columns of bands (default: the number that gives the largest cells)")
     ap.add_argument("--suffix", default="", help="added to the file names")
     ap.add_argument("--font", help="Jost variable WOFF2 (the site's styles/jost/jost-latin-wght-normal.woff2)")
     args = ap.parse_args()
