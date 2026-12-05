@@ -465,9 +465,9 @@ class Words:
 
     TEXT = {
         "en": dict(
-            tldr="A sjónabók is a hand-drawn book of embroidery patterns. Here are {n} {items}, dated from 1600s to 1800s.",
+            tldr="A sjónabók is a hand-drawn book of embroidery patterns. Here are {m} manuscripts, dated from 1600s to 1800s.",
             noun={"bands": "bands", "motifs": "motifs", "alphabets": "alphabets"},
-            count="{m} manuscripts",
+            count="{n} {items}",
             item="{when}, {n} {noun}",
             undated="undated",
             unknown="place unknown",
@@ -491,10 +491,10 @@ class Words:
             places={},
         ),
         "is": dict(
-            tldr="Sjónabók er handteiknuð bók með útsaumsmynstrum. Hér eru {n} {items}, frá 17. til 19. öld.",
+            tldr="Sjónabók er handteiknuð bók með útsaumsmynstrum. Hér eru {m} handrit, frá 17. til 19. öld.",
             noun={"bands": "bekkirnir", "motifs": "mynstrin", "alphabets": "stafrófin"},
             items={"bands": "bekkir", "motifs": "mynstur", "alphabets": "stafróf"},
-            count="{m} handrit",
+            count="{n} {items}",
             item="{when}, {n} {noun}",
             undated="óársett",
             unknown="staður óþekktur",
@@ -734,10 +734,10 @@ class Poster:
         k, x, right, base = L["k"], L["left"], L["right"], L["title_base"]
         self.text(c, x, base, "Sjónabók", self.fonts["medium"], self.TITLE * k)
         used = self.used()
-        count = self.words["count"].format(m=len(used))
         total = sum(self.block.count(r["source"]) for r in used)
+        count = self.words["count"].format(n=total, items=self.words.items(self.sheet))
         self.text(c, right, base, count, self.fonts["light"], 8.6 * k, align="right", color=GREY)
-        tldr, size = self.words["tldr"].format(n=total, items=self.words.items(self.sheet)), 8.6 * k          # one line: shrink to fit if needed
+        tldr, size = self.words["tldr"].format(m=len(used)), 8.6 * k          # one line: shrink to fit if needed
         size = min(size, size * (right - x) / pdfmetrics.stringWidth(tldr, self.fonts["light"], size))
         self.text(c, x, base - 15 * k, tldr, self.fonts["light"], size)
         c.setStrokeColor(INK)
