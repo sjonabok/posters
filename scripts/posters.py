@@ -13,7 +13,7 @@ card on every side, so a mount that sits slightly off never shows a white
 edge. Thin grey corner ticks outside the artwork, under the card, mark the
 opening for whoever cuts or places the mount.
 
-    python3 scripts/poster_bands.py digitiser/patterns/min out/ --extra digitiser/patterns/colour \
+    python3 scripts/posters.py digitiser/patterns/min out/ --extra digitiser/patterns/colour \
         --format ikea50x70-a2 --lang en --lang is --png 72
 
 writes out/poster-bands-<format>-<lang>.pdf (and .png) for each format and
@@ -36,6 +36,7 @@ REPO = Path(__file__).resolve().parents[1]
 DIGITISER = Path(os.environ.get("DIGITISER", REPO / "digitiser")).resolve()
 sys.path.insert(0, str(DIGITISER))
 sys.path.insert(0, str(DIGITISER / "gallery" / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_gallery as bg  # noqa: E402
 from pattern_processing.repeat_unit import RepeatUnit  # noqa: E402
 
@@ -154,25 +155,49 @@ class Band:
         return self.strip.shape[0]
 
 
-class BandSet:
-    """Every repeating band of the Icelandic manuscripts (the Explore page's
-    band sheet), read from the chart folders the gallery reads."""
+class Shape:
+    """A motif or alphabet sheet at its own size, as digits (trimmed), with
+    the one-cell clear ring the overview sheets use so outlines interlock."""
 
-    def __init__(self, txt_dir, extra, length, manuscripts):
-        gallery = bg.Gallery(txt_dir, "/dev/null", extra=extra)
+    RING = 1
+
+    def __init__(self, pattern):
+        self.p, self.id, self.source = pattern, pattern.id, pattern.source
+        ys, xs = np.nonzero(pattern.matrix)
+        self.values = pattern.colours[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+        self.mask = bg.clear_ring(self.values > 0, self.RING)
+        self.top, self.bottom = bg.MotifSheet.profiles(self.mask)
+
+    @property
+    def w(self):
+        return self.mask.shape[1]
+
+    @property
+    def h(self):
+        return self.mask.shape[0]
+
+
+class Corpus:
+    """The charts of the ten Icelandic manuscripts, read from the folders the
+    gallery reads and measured by the digitiser: the bands that repeat (the
+    band sheet), everything else (the motif sheet) and the alphabet sheets."""
+
+    def __init__(self, txt_dir, extra, alphabets, length, manuscripts):
+        gallery = bg.Gallery(txt_dir, "/dev/null", extra=extra, alphabets=alphabets)
         own = {}
         for p in gallery.patterns:
             if p.source in manuscripts.by_source:
                 own[p.id] = p        # a later folder (patterns/colour) wins
-        self.bands = []
+        self.length = length
+        self.sheets = {"bands": [], "motifs": [], "alphabets": []}
         for p in own.values():
             p.measure()
-            if p.is_band():
-                self.bands.append(Band(p, length))
-        self.length = length
-
-    def by_source(self, source):
-        return [b for b in self.bands if b.source == source]
+            if p.alphabet:
+                self.sheets["alphabets"].append(Shape(p))
+            elif p.is_band():
+                self.sheets["bands"].append(Band(p, length))
+            else:
+                self.sheets["motifs"].append(Shape(p))
 
 
 class ColumnPacker:
@@ -249,6 +274,156 @@ class ColumnPacker:
         return tops_of()
 
 
+# ── what fills the space between header and footer ──────────────────────────
+class Block:
+    """Charts placed on a grid of cells; fit() scales the grid into a box of
+    box_w x room mm and returns where each chart goes."""
+
+    def __init__(self, items):
+        self.items = items
+
+    def count(self, source):
+        return sum(it.source == source for it in self.items)
+
+
+class BandBlock(Block):
+    """Bands in columns; the number of columns that gives the largest cells."""
+
+    def __init__(self, bands, length, manuscripts, band_gap=3, column_gap=7, layout_path=None):
+        super().__init__(bands)
+        self.length, self.ms, self.band_gap, self.column_gap = length, manuscripts, band_gap, column_gap
+        self.layout = self.read(layout_path) if layout_path else None
+
+    def read(self, path):
+        """Column per band from a Gurobi run (poster_layout.py --sheet bands),
+        if it lists exactly these bands."""
+        path = Path(path)
+        if not path.exists():
+            return None
+        with open(path, newline="") as f:
+            col = {r["id"]: int(r["column"]) for r in csv.DictReader(f)}
+        if set(col) != {b.p.id for b in self.items}:
+            print(f"{path}: out of date; using the quick column packing")
+            return None
+        print(f"{path}: Gurobi columns")
+        return col
+
+    def from_layout(self):
+        """Stack each column as the layout says: manuscripts in order, the
+        tallest band first within a manuscript."""
+        K = max(self.layout.values()) + 1
+        cols = [[] for _ in range(K)]
+        for b in sorted(self.items, key=lambda b: (self.ms.rank(b.source), -b.rows)):
+            cols[self.layout[b.p.id]].append(b)
+        out = []
+        for col in cols:
+            y, placed = 0, []
+            for b in col:
+                placed.append((b, y))
+                y += b.rows + self.band_gap
+            out.append(placed)
+        return K, out
+
+    def items_csv(self):
+        """Rows for pack_overview.BandPacker: height with the gap, time-order rank."""
+        return [{"id": b.p.id, "source": b.source, "rank": self.ms.rank(b.source), "h": b.rows + self.band_gap}
+                for b in self.items]
+
+    def fit(self, box_w, room):
+        groups = [[b for b in self.items if b.source == r["source"]] for r in self.ms.rows]
+        best = None
+        if self.layout:
+            K, packed = self.from_layout()
+            cells_w = K * self.length + (K - 1) * self.column_gap
+            cells_h = max(placed[-1][1] + placed[-1][0].rows for placed in packed if placed)
+            return (min(box_w / cells_w, room / cells_h), cells_w, cells_h,
+                    [(b.source, b.strip, ci * (self.length + self.column_gap), y)
+                     for ci, placed in enumerate(packed) for b, y in placed])
+        for columns in range(4, 14):
+            packed = ColumnPacker(columns, self.band_gap).pack(groups)
+            cells_w = columns * self.length + (columns - 1) * self.column_gap
+            cells_h = max(placed[-1][1] + placed[-1][0].rows for placed in packed if placed)
+            cell = box_w / cells_w
+            if cells_h * cell <= room and (best is None or cell > best[0]):
+                best = (cell, cells_w, cells_h,
+                        [(b.source, b.strip, ci * (self.length + self.column_gap), y)
+                         for ci, placed in enumerate(packed) for b, y in placed])
+        if best is None:
+            raise SystemExit("the bands do not fit in the opening")
+        self.columns = round((best[1] + self.column_gap) / (self.length + self.column_gap))
+        return best
+
+
+class ShapeBlock(Block):
+    """Motifs or alphabet sheets at their own size, at the positions of a
+    layout file (id,x,y of the ringed mask's corner, made by
+    poster_layout.py), or a quick skyline packing when the file is missing
+    or lists other charts."""
+
+    def __init__(self, shapes, layout_path, aspect=0.92):
+        super().__init__(shapes)
+        self.pos = self.read(layout_path)
+        if self.pos is None:
+            print(f"{layout_path}: missing or out of date; quick packing (run make layouts)")
+            self.pos = quick_layout(shapes, width_for(shapes, aspect))
+
+    def read(self, path):
+        path = Path(path)
+        if not path.exists():
+            return None
+        with open(path, newline="") as f:
+            pos = {r["id"]: (int(r["x"]), int(r["y"])) for r in csv.DictReader(f)}
+        return pos if set(pos) == {s.id for s in self.items} else None
+
+    def fit(self, box_w, room):
+        cells_w = max(self.pos[s.id][0] + s.w for s in self.items)
+        cells_h = max(self.pos[s.id][1] + s.h for s in self.items)
+        cell = min(box_w / cells_w, room / cells_h)
+        r = Shape.RING
+        return (cell, cells_w, cells_h,
+                [(s.source, s.values, self.pos[s.id][0] + r, self.pos[s.id][1] + r) for s in self.items])
+
+
+def rainbow_order(items):
+    return sorted(range(len(items)), key=lambda i: (int(items[i]["rank"]), -int(items[i]["h"])))
+
+
+def quick_layout(shapes, width):
+    """Skyline packing in rainbow order (manuscript 1 first), white spread."""
+    from pack_overview import MotifSearch
+    items = shape_items(shapes, Manuscripts())
+    search = MotifSearch(items, width, rainbow=1.0)
+    order = rainbow_order(items)
+    pos, height = search.place(order)
+    pos = search.spread(pos, height, order)
+    return {it["id"]: p for it, p in zip(items, pos)}
+
+
+def width_for(shapes, aspect, slack=1.0):
+    """Sheet width (cells) at which a quick rainbow packing is `aspect`
+    (height / width) times `slack` tall: the search later makes it shorter."""
+    from pack_overview import MotifSearch
+    items = shape_items(shapes, Manuscripts())
+    order = rainbow_order(items)
+    widest = max(s.w for s in shapes)
+    lo, hi = widest, max(widest * 4, int((sum(s.w * s.h for s in shapes)) ** 0.5 * 3))
+    while hi - lo > 4:
+        mid = (lo + hi) // 2
+        height = MotifSearch(items, mid, rainbow=1.0).place(order)[1]
+        if height / mid > aspect * slack:
+            lo = mid
+        else:
+            hi = mid
+    return hi
+
+
+def shape_items(shapes, ms):
+    """Rows for pack_overview.MotifSearch: the ringed masks, ranked by the
+    manuscripts' time order (so --rainbow keeps manuscript 1 at the top)."""
+    return [{"id": s.id, "source": s.source, "rank": ms.rank(s.source), "w": s.w, "h": s.h,
+             "top": " ".join(map(str, s.top)), "bottom": " ".join(map(str, s.bottom))} for s in shapes]
+
+
 # ── type ────────────────────────────────────────────────────────────────────
 class Fonts:
     """Jost (the sites' typeface) from the site's variable WOFF2, cut into
@@ -290,18 +465,25 @@ class Words:
 
     TEXT = {
         "en": dict(
-            tldr="A sjónabók is a hand-drawn book of embroidery patterns. Here are the bands of ten, 1600s to 1800s.",
+            tldr="A sjónabók is a hand-drawn book of embroidery patterns. Here are the {noun} of ten, 1600s to 1800s.",
+            noun={"bands": "bands", "motifs": "motifs", "alphabets": "alphabets"},
             count="10 manuscripts",
-            item="{when}, {n} bands",
+            item="{when}, {n} {noun}",
             undated="undated",
             unknown="place unknown",
             now_in="now in {place}",
-            caption=("Every band that repeats in the ten Icelandic manuscripts of Íslensk sjónabók: borders, "
-                     "edgings and upright bands laid flat, each repeated to {length} stitches. One colour per "
-                     "manuscript, numbered in time order from the top, so the colour changes run across the columns. "),
-            cyclic=("In bands with several kinds of stitch the main stitch keeps its colour and the others borrow "
+            caption={
+                "bands": ("Every band that repeats in the ten Icelandic manuscripts of Íslensk sjónabók: borders, "
+                          "edgings and upright bands laid flat, each repeated to {length} stitches. "),
+                "motifs": ("Every motif, rosette and one-off band in the ten Icelandic manuscripts of Íslensk "
+                           "sjónabók, each at its own size and packed tightly. "),
+                "alphabets": ("Every alphabet sheet in the ten Icelandic manuscripts of Íslensk sjónabók, whole "
+                              "and packed tightly. "),
+            },
+            order="One colour per manuscript, numbered in time order from the top. ",
+            cyclic=("In patterns with several kinds of stitch the main stitch keeps its colour and the others borrow "
                     "the colours of the manuscripts next to it."),
-            shades="Bands with several kinds of stitch are shown in shades of their colour.",
+            shades="Patterns with several kinds of stitch are shown in shades of their colour.",
             credit=("Originals: Þjóðminjasafn Íslands and Nationalmuseet, Copenhagen (public domain), published in "
                     "Íslensk sjónabók (Heimilisiðnaðarfélag Íslands, Listaháskóli Íslands, Þjóðminjasafn Íslands, "
                     "2009). Digitised by HiDef Textiles. Arrangement CC BY 4.0 Helga Ingimundardóttir, Háskóli "
@@ -309,18 +491,26 @@ class Words:
             places={},
         ),
         "is": dict(
-            tldr="Sjónabók er handteiknuð bók með útsaumsmynstrum. Hér eru bekkirnir úr tíu, frá 17. til 19. öld.",
+            tldr="Sjónabók er handteiknuð bók með útsaumsmynstrum. Hér eru {noun} úr tíu, frá 17. til 19. öld.",
+            noun={"bands": "bekkirnir", "motifs": "mynstrin", "alphabets": "stafrófin"},
+            items={"bands": "bekkir", "motifs": "mynstur", "alphabets": "stafróf"},
             count="10 handrit",
-            item="{when}, {n} bekkir",
+            item="{when}, {n} {noun}",
             undated="óársett",
             unknown="staður óþekktur",
             now_in="nú í {place}",
-            caption=("Allir bekkir sem endurtaka sig í tíu íslenskum handritum Íslenskrar sjónabókar, lagðir flatir "
-                     "og hver endurtekinn í {length} spor. Einn litur fyrir hvert handrit, númeruð í tímaröð ofan "
-                     "frá, svo litaskiptin liggja þvert yfir dálkana. "),
-            cyclic=("Í bekkjum með fleiri en eina gerð spora heldur aðalsporið lit handritsins en hin fá liti "
+            caption={
+                "bands": ("Allir bekkir sem endurtaka sig í tíu íslenskum handritum Íslenskrar sjónabókar, lagðir "
+                          "flatir og hver endurtekinn í {length} spor. "),
+                "motifs": ("Öll mynstur, rósir og stakir bekkir úr tíu íslenskum handritum Íslenskrar sjónabókar, "
+                           "hvert í sinni stærð og þétt raðað. "),
+                "alphabets": ("Allar stafrófssíður úr tíu íslenskum handritum Íslenskrar sjónabókar, heilar og "
+                              "þétt raðaðar. "),
+            },
+            order="Einn litur fyrir hvert handrit, númeruð í tímaröð ofan frá. ",
+            cyclic=("Í mynstrum með fleiri en eina gerð spora heldur aðalsporið lit handritsins en hin fá liti "
                     "handritanna næst því."),
-            shades="Bekkir með fleiri en eina gerð spora eru sýndir í ljósari tónum síns litar.",
+            shades="Mynstur með fleiri en eina gerð spora eru sýnd í ljósari tónum síns litar.",
             credit=("Frumrit: Þjóðminjasafn Íslands og Nationalmuseet, Kaupmannahöfn (almenningseign), birt í "
                     "Íslenskri sjónabók (Heimilisiðnaðarfélag Íslands, Listaháskóli Íslands, Þjóðminjasafn Íslands, "
                     "2009). Skráð stafrænt af HiDef textíll. Uppsetning CC BY 4.0 Helga Ingimundardóttir, "
@@ -334,6 +524,10 @@ class Words:
 
     def __getitem__(self, key):
         return self.t[key]
+
+    def items(self, sheet):
+        """The plural for a count in the legend ("68 bands", "68 bekkir")."""
+        return self.t.get("items", self.t["noun"])[sheet]
 
     def when(self, r):
         """The manuscript's date in this language."""
@@ -363,10 +557,9 @@ class Poster:
 
     DESIGN_WIDTH = 490.0
 
-    def __init__(self, bands, manuscripts, fonts, band_gap=3, column_gap=7, multi="cyclic", lang="en"):
-        self.bands, self.ms, self.fonts, self.multi = bands, manuscripts, fonts, multi
-        self.words = Words(lang)
-        self.band_gap, self.column_gap = band_gap, column_gap
+    def __init__(self, block, sheet, manuscripts, fonts, multi="cyclic", lang="en", length=116):
+        self.block, self.sheet, self.ms, self.fonts, self.multi = block, sheet, manuscripts, fonts, multi
+        self.words, self.length = Words(lang), length
 
     # layout in window mm, origin at the window's lower-left corner
     TITLE = 30      # title size (em, mm) at the design width
@@ -374,11 +567,26 @@ class Poster:
 
     def layout(self, fmt):
         """One margin on all four sides of the mount opening: the title's
-        cap line, the band block's sides and the credit's last line all sit
-        the same distance from the card. The band block fills the width;
-        the number of columns is the one that gives the largest cells and
-        still fits, and the height left over is shared between the space
-        above and below the bands."""
+        cap line, the pattern block's sides and the credit's last line all
+        sit the same distance from the card. The block is scaled to fit the
+        box between header and footer (bands: the number of columns that
+        gives the largest cells); the height left over is shared between the
+        space above and below it."""
+        L = self.frame(fmt)
+        W, H, k, m, header, room, gap_min = (L[x] for x in ("W", "H", "k", "m", "header", "room", "gap_min"))
+        footer_top = L["footer_top"]
+        box_w = W - 2 * m
+        cell, cells_w, cells_h, placed = self.block.fit(box_w, room)
+        gap = gap_min + (room - cells_h * cell) / 2
+        rule = H - m - header
+        L.update(cell=cell, placed=placed, cells_w=cells_w, cells_h=cells_h,
+                 x0=m + (box_w - cells_w * cell) / 2, title_base=H - m - self.CAP * self.TITLE * k, rule=rule,
+                 y_top=rule - gap, footer_rule=m + footer_top)
+        return L
+
+    def frame(self, fmt):
+        """Margins, header and footer for a format, and the box left for the
+        patterns: box_w x room mm (see box())."""
         W, H = fmt.window
         k = W / self.DESIGN_WIDTH
         m = 30 * k
@@ -387,24 +595,13 @@ class Poster:
         footer_top = self.footer_height(L)                        # rule above the legend to the last baseline
         gap_min = 9 * k
         room = H - 2 * m - header - footer_top - 2 * gap_min
-        groups = [self.bands.by_source(r["source"]) for r in self.ms.rows]
-        best = None
-        for columns in range(4, 14):
-            packed = ColumnPacker(columns, self.band_gap).pack(groups)
-            cells_w = columns * self.bands.length + (columns - 1) * self.column_gap
-            cells_h = max(placed[-1][1] + placed[-1][0].rows for placed in packed if placed)
-            cell = (W - 2 * m) / cells_w
-            if cells_h * cell <= room and (best is None or cell > best[0]):
-                best = (cell, columns, packed, cells_w, cells_h)
-        if best is None:
-            raise SystemExit(f"{fmt.name}: the bands do not fit in the opening")
-        cell, columns, packed, cells_w, cells_h = best
-        gap = gap_min + (room - cells_h * cell) / 2
-        rule = H - m - header
-        L.update(cell=cell, columns=columns, packed=packed, cells_w=cells_w, cells_h=cells_h,
-                 x0=m, title_base=H - m - self.CAP * self.TITLE * k, rule=rule,
-                 y_top=rule - gap, footer_rule=m + footer_top)
+        L.update(header=header, footer_top=footer_top, gap_min=gap_min, room=room, box_w=W - 2 * m)
         return L
+
+    def box(self, fmt):
+        """Width and height (mm) of the space for the patterns."""
+        L = self.frame(fmt)
+        return L["box_w"], L["room"]
 
     def footer_height(self, L):
         """Height of the footer from its rule to the last line, measured by
@@ -417,10 +614,10 @@ class Poster:
     def draw(self, fmt, path):
         L = self.layout(fmt)
         c = Canvas(str(path), pagesize=(fmt.paper[0] * mm, fmt.paper[1] * mm))
-        c.setTitle("Sjónabók: every band in ten Icelandic pattern manuscripts")
+        c.setTitle(f"Sjónabók: {self.sheet} from ten Icelandic pattern manuscripts")
         c.setAuthor("Helga Ingimundardóttir, Háskóli Íslands (HiDef Textiles)")
         c.setSubject("CC BY 4.0. Originals public domain.")
-        c.setCreator("sjonabok/posters scripts/poster_bands.py")
+        c.setCreator("sjonabok/posters scripts/posters.py")
         c.scale(mm, mm)
         ax, ay = fmt.origin(fmt.art)
         wx, wy = fmt.origin(fmt.window)
@@ -429,14 +626,14 @@ class Poster:
         c.rect(ax, ay, *fmt.art, stroke=0, fill=1)
         c.saveState()
         c.translate(wx, wy)
-        self.draw_bands(c, L)
+        self.draw_cells(c, L)
         self.draw_header(c, L)
         self.draw_footer(c, L)
         c.restoreState()
         c.showPage()
         c.save()
-        print(f"{path}: {fmt.note}; {L['columns']} columns, cell {L['cell']:.3f} mm, "
-              f"margin {L['m']:.1f} mm, {len(self.bands.bands)} bands")
+        print(f"{path}: {fmt.note}; cell {L['cell']:.3f} mm, "
+              f"margin {L['m']:.1f} mm, {len(self.block.items)} {self.sheet}")
         return L
 
     def mount_marks(self, c, fmt, w0):
@@ -454,30 +651,30 @@ class Poster:
                 c.line(x + sx * gap, y, x + sx * (gap + length), y)
                 c.line(x, y + sy * gap, x, y + sy * (gap + length))
 
-    def draw_bands(self, c, L):
-        """Each row of a band as runs of equal digits, one filled rectangle per
-        run; runs overlap the next row by a hair so screens show no seams."""
-        cell, length = L["cell"], self.bands.length
-        for ci, placed in enumerate(L["packed"]):
-            x_col = L["x0"] + ci * (length + self.column_gap) * cell
-            for band, y in placed:
-                base = HexColor(self.ms.color(band.source))
-                shades = (self.cyclic(band.strip, self.ms.rank(band.source)) if self.multi == "cyclic"
-                          else self.shades(band.strip, base))
-                for r, row in enumerate(band.strip):
-                    y_mm = L["y_top"] - (y + r + 1) * cell
-                    x = 0
-                    while x < len(row):
-                        v = row[x]
-                        x1 = x
-                        while x1 < len(row) and row[x1] == v:
-                            x1 += 1
-                        if v:
-                            c.setFillColor(shades[v])
-                            below = r + 1 < band.rows and band.strip[r + 1, x:x1].all()
-                            c.rect(x_col + x * cell, y_mm - (0.04 * cell if below else 0),
-                                   (x1 - x) * cell, cell * (1.04 if below else 1), stroke=0, fill=1)
-                        x = x1
+    def draw_cells(self, c, L):
+        """Each row of a chart as runs of equal digits, one filled rectangle
+        per run; runs overlap the next row by a hair so screens show no seams."""
+        cell = L["cell"]
+        for source, values, cx, cy in L["placed"]:
+            base = HexColor(self.ms.color(source))
+            colours = (self.cyclic(values, self.ms.rank(source)) if self.multi == "cyclic"
+                       else self.shades(values, base))
+            x0 = L["x0"] + cx * cell
+            rows = values.shape[0]
+            for r, row in enumerate(values):
+                y_mm = L["y_top"] - (cy + r + 1) * cell
+                x = 0
+                while x < len(row):
+                    v = row[x]
+                    x1 = x
+                    while x1 < len(row) and row[x1] == v:
+                        x1 += 1
+                    if v:
+                        c.setFillColor(colours[v])
+                        below = r + 1 < rows and values[r + 1, x:x1].all()
+                        c.rect(x0 + x * cell, y_mm - (0.04 * cell if below else 0),
+                               (x1 - x) * cell, cell * (1.04 if below else 1), stroke=0, fill=1)
+                    x = x1
 
     @staticmethod
     def cyclic_steps(counts):
@@ -532,10 +729,9 @@ class Poster:
     def draw_header(self, c, L):
         k, x, right, base = L["k"], L["left"], L["right"], L["title_base"]
         self.text(c, x, base, "Sjónabók", self.fonts["medium"], self.TITLE * k)
-        n = len(self.bands.bands)
-        count = self.words["count"].format(n=n)
+        count = self.words["count"]
         self.text(c, right, base, count, self.fonts["light"], 8.6 * k, align="right", color=GREY)
-        tldr, size = self.words["tldr"], 8.6 * k          # one line: shrink to fit if needed
+        tldr, size = self.words["tldr"].format(noun=self.words["noun"][self.sheet]), 8.6 * k          # one line: shrink to fit if needed
         size = min(size, size * (right - x) / pdfmetrics.stringWidth(tldr, self.fonts["light"], size))
         self.text(c, x, base - 15 * k, tldr, self.fonts["light"], size)
         c.setStrokeColor(INK)
@@ -562,14 +758,15 @@ class Poster:
                       4.4 * k, align="center", color=HexColor("#ffffff"))
             tx = gx + sw + 3 * k
             self.text(c, tx, gy, r["id"], self.fonts["medium"], 5.0 * k)
-            nb = len(self.bands.by_source(r["source"]))
-            self.text(c, tx, gy - 6.0 * k, self.words["item"].format(when=self.words.when(r), n=nb),
+            nb = self.block.count(r["source"])
+            self.text(c, tx, gy - 6.0 * k, self.words["item"].format(when=self.words.when(r), n=nb,
+                                                                     noun=self.words.items(self.sheet)),
                       self.fonts["light"], 4.0 * k, color=GREY)
             place = self.words.place(r)
             self.text(c, tx, gy - 11.2 * k, place, self.fonts["light"], 4.0 * k, color=GREY)
         # caption and credit
         cy = y - 70 * k
-        caption = self.words["caption"].format(length=self.bands.length) + self.words[self.multi]
+        caption = self.words["caption"][self.sheet].format(length=self.length) + self.words["order"] + self.words[self.multi]
         cy = self.paragraph(c, x0, cy, width, caption, self.fonts["regular"], 4.4 * k, 6.4 * k)
         credit = self.words["credit"]
         return self.paragraph(c, x0, cy - 3 * k, width, credit, self.fonts["light"], 3.5 * k, 5.0 * k,
@@ -599,11 +796,17 @@ class Poster:
         return y
 
 
+SHEETS = ("bands", "motifs", "alphabets")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("txt_dir", help="one-mark charts (patterns/min)")
-    ap.add_argument("out_dir", help="folder for poster-bands-<format>.pdf")
+    ap.add_argument("out_dir", help="folder for poster-<sheet>-<format>-<lang>.pdf")
     ap.add_argument("--extra", action="append", default=[], help="more chart folders (patterns/colour)")
+    ap.add_argument("--alphabets", help="whole alphabet sheets (patterns/alphabets)")
+    ap.add_argument("--sheet", action="append", choices=SHEETS, help="which posters (repeatable; default all)")
+    ap.add_argument("--layouts", default=str(REPO / "layouts"), help="folder with motifs.csv and alphabets.csv")
     ap.add_argument("--format", action="append", choices=sorted(FORMATS), help="paper and mount (repeatable)")
     ap.add_argument("--length", type=int, default=bg.BAND_LENGTH, help="cells of each band shown")
     ap.add_argument("--multi", choices=["cyclic", "shades"], default="cyclic",
@@ -617,15 +820,26 @@ def main():
     out = Path(args.out_dir)
     out.mkdir(parents=True, exist_ok=True)
     ms = Manuscripts()
-    bands = BandSet(args.txt_dir, args.extra, args.length, ms)
+    sheets = args.sheet or list(SHEETS)
+    corpus = Corpus(args.txt_dir, args.extra, args.alphabets if "alphabets" in sheets else None, args.length, ms)
     fonts = Fonts(args.font, REPO / "build" / "poster-fonts")
-    for lang in args.lang or ["en", "is"]:
-        poster = Poster(bands, ms, fonts, multi=args.multi, lang=lang)
-        for name in args.format or ["ikea50x70-a2"]:
-            pdf = out / f"poster-bands-{name}-{lang}{args.suffix}.pdf"
-            poster.draw(FORMATS[name], pdf)
-            if args.png:
-                to_png(pdf, pdf.with_suffix(".png"), args.png)
+    for sheet in sheets:
+        items = corpus.sheets[sheet]
+        if not items:
+            print(f"no {sheet}: skipped")
+            continue
+        if sheet == "bands":
+            block = BandBlock(items, args.length, ms, layout_path=Path(args.layouts) / "bands.csv")
+        else:
+            w, h = Poster(Block(items), sheet, ms, fonts).box(FORMATS[(args.format or ["ikea50x70-a2"])[0]])
+            block = ShapeBlock(items, Path(args.layouts) / f"{sheet}.csv", aspect=h / w)
+        for lang in args.lang or ["en", "is"]:
+            poster = Poster(block, sheet, ms, fonts, multi=args.multi, lang=lang, length=args.length)
+            for name in args.format or ["ikea50x70-a2"]:
+                pdf = out / f"poster-{sheet}-{name}-{lang}{args.suffix}.pdf"
+                poster.draw(FORMATS[name], pdf)
+                if args.png:
+                    to_png(pdf, pdf.with_suffix(".png"), args.png)
 
 
 def to_png(pdf, png, dpi):

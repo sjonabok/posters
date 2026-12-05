@@ -4,7 +4,7 @@ the white card mount in the frame and mount the format is made for.
 
     python3 scripts/poster_mockup.py out/poster-bands-ikea50x70-a2-en.png ikea50x70-a2 out/framed-en.png --dpi 72
 
-The PNG must be the whole poster page drawn at --dpi (poster_bands.py --png <dpi>).
+The PNG must be the whole poster page drawn at --dpi (posters.py --png <dpi>).
 Only the mount opening is shown, as the card would show it.
 """
 import argparse
@@ -14,7 +14,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from poster_bands import FORMATS  # noqa: E402
+from posters import FORMATS  # noqa: E402
 
 
 class FramedMockup:
