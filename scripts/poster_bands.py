@@ -291,7 +291,7 @@ class Words:
     TEXT = {
         "en": dict(
             tldr="A sjónabók is a hand-drawn book of embroidery patterns. Here are the bands of ten, 1600s to 1800s.",
-            count="{n} bands",
+            count="10 manuscripts",
             item="{when}, {n} bands",
             undated="undated",
             unknown="place unknown",
@@ -305,12 +305,12 @@ class Words:
             credit=("Originals: Þjóðminjasafn Íslands and Nationalmuseet, Copenhagen (public domain), published in "
                     "Íslensk sjónabók (Heimilisiðnaðarfélag Íslands, Listaháskóli Íslands, Þjóðminjasafn Íslands, "
                     "2009). Digitised by HiDef Textiles. Arrangement CC BY 4.0 Helga Ingimundardóttir, Háskóli "
-                    "Íslands (HiDef Textiles).  sjonabok.github.io"),
+                    "Íslands. www.sjonabok.github.io"),
             places={},
         ),
         "is": dict(
             tldr="Sjónabók er handteiknuð bók með útsaumsmynstrum. Hér eru bekkirnir úr tíu, frá 17. til 19. öld.",
-            count="{n} bekkir",
+            count="10 handrit",
             item="{when}, {n} bekkir",
             undated="óársett",
             unknown="staður óþekktur",
@@ -323,8 +323,8 @@ class Words:
             shades="Bekkir með fleiri en eina gerð spora eru sýndir í ljósari tónum síns litar.",
             credit=("Frumrit: Þjóðminjasafn Íslands og Nationalmuseet, Kaupmannahöfn (almenningseign), birt í "
                     "Íslenskri sjónabók (Heimilisiðnaðarfélag Íslands, Listaháskóli Íslands, Þjóðminjasafn Íslands, "
-                    "2009). Skráð stafrænt af HiDef Textiles. Uppsetning CC BY 4.0 Helga Ingimundardóttir, "
-                    "Háskóli Íslands (HiDef Textiles).  sjonabok.github.io"),
+                    "2009). Skráð stafrænt af HiDef textíll. Uppsetning CC BY 4.0 Helga Ingimundardóttir, "
+                    "Háskóli Íslands. www.sjonabok.github.io"),
             places={"Copenhagen": "Kaupmannahöfn"},
         ),
     }
