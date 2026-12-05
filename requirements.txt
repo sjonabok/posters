@@ -1,0 +1,9 @@
+# the digitiser's own requirements (digitiser/requirements.txt), plus:
+reportlab
+fonttools
+brotli
+pypdfium2
+Pillow
+numpy
+# make layout only:
+# gurobipy
