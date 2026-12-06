@@ -59,10 +59,11 @@ class BandPacker:
 
     TALL = 10      # weight of the tallest column against the colour spreads
 
-    def __init__(self, items, columns):
+    def __init__(self, items, columns, start=None):
         self.items, self.K = items, columns
         self.h = [int(r["h"]) for r in items]
         self.rank = [int(r["rank"]) for r in items]
+        self.start = start      # id -> column of an earlier run with as many columns (warm start)
 
     def solve(self, time_limit):
         n, K = len(self.items), self.K
@@ -70,6 +71,11 @@ class BandPacker:
         m = gp.Model("bands")
         m.Params.TimeLimit = time_limit
         a = m.addVars(n, K, vtype=GRB.BINARY, name="a")
+        if self.start:
+            for i, it in enumerate(self.items):
+                c = self.start.get(it["id"])
+                for k in range(K):
+                    a[i, k].Start = 1 if c == k else 0
         for i in range(n):
             m.addConstr(a.sum(i, "*") == 1)
         # C[s, c]: height of column c after the sources up to s
@@ -346,10 +352,14 @@ class MotifSearch:
     def save(self, out, order):
         pos, height = self.place(order)
         pos = self.centre(self.spread(pos, height, order))
-        write(out, ["id", "x", "y"], [(it["id"], *p) for it, p in zip(self.items, pos)])
+        rank = {i: k for k, i in enumerate(order)}       # kept so a later run can carry on from here
+        write(out, ["id", "x", "y", "order"], [(it["id"], *p, rank[i]) for i, (it, p) in enumerate(zip(self.items, pos))])
         return height
 
-    def run(self, out, seconds, checkpoint=3600):
+    def run(self, out, seconds, checkpoint=3600, previous=None):
+        """previous: id -> place in the packing order of an earlier run (the
+        layout's order column); that order is one more start, so a new run
+        carries on from the last one instead of starting over."""
         n = len(self.items)
         starts = {
             "area": sorted(range(n), key=lambda i: -self.w[i] * self.h[i]),
@@ -358,6 +368,8 @@ class MotifSearch:
         }
         if self.rainbow:
             starts["rainbow"] = sorted(range(n), key=lambda i: (self.rank[i], -self.h[i]))
+        if previous and all(it["id"] in previous for it in self.items):
+            starts["previous run"] = sorted(range(n), key=lambda i: previous[self.items[i]["id"]])
         best = min(((self.score(*self.place(o)), name, o) for name, o in starts.items()), key=lambda t: t[0])
         height, order = best[0], best[2]
         print(f"start ({best[1]} first): height {self.place(order)[1] - self.extra}, score {height:.1f}", flush=True)
