@@ -10,7 +10,7 @@ the [Explore page](https://sjonabok.github.io/explore.html) embeds.
     make init      # fetch digitiser/ and data/ (the 50 dataset repos)
     make all       # everything: layouts (long), posters, mock-ups, poster page
     make posters   # print PDFs + PNGs from the committed layouts -> out/
-    make pages     # mock-ups -> WebP -> poster page (Quarto) -> docs/
+    make pages     # mock-ups -> WebP in site/img -> poster page (Quarto) -> docs/
 
 Longer or shorter layout runs: `make all LAYOUT_TIME=7200` (seconds per poster;
 each run carries on from the last layout). One poster only: `make sheet-motifs`.
@@ -19,7 +19,9 @@ each run carries on from the last layout). One poster only: `make sheet-motifs`.
 
 - `layouts/*.csv`: the solved layouts (bands: column per band; motifs and
   alphabets: x, y and packing order). Commit these after a run.
-- `docs/`: the poster page with the WebP mock-ups. Commit after `make pages`.
+- `site/`: the poster page (Quarto) and its WebP mock-ups in `site/img`. Commit
+  the pictures after `make web`. GitHub Actions renders the page and publishes it
+  on every push to main (`.github/workflows/pages.yml`); `docs/` is only a local preview.
 - Not in git: the PDFs and full-size PNGs in `out/`; `make posters` remakes them.
 
 ## Needs
