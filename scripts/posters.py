@@ -289,13 +289,19 @@ class Block:
 class BandBlock(Block):
     """Bands in columns; the number of columns that gives the largest cells."""
 
+    # Bands whose repeat is so wide that two repeats would shrink every cell:
+    # they show about one and a half (Helga, 2026-12-06: thjms1997-123_440_p1,
+    # period 74, next widest 56)
+    ONE_REPEAT = {"thjms1997-123_440_p1"}
+
     def __init__(self, bands, length, manuscripts, band_gap=3, column_gap=7, layout_path=None, columns=None):
         super().__init__(bands)
         self.length, self.ms, self.band_gap, self.column_gap = length, manuscripts, band_gap, column_gap
         self.want = columns          # fixed number of columns (default: the one with the largest cells)
         # the bands run as long as the cell size allows, but always show at least
         # two full repeats of the widest band
-        self.min_length = 2 * max(self.period(b) for b in bands)
+        # (except the few in ONE_REPEAT, too wide to set the length for all)
+        self.min_length = 2 * max(self.period(b) for b in bands if b.p.id not in self.ONE_REPEAT)
         self.layout = self.read(layout_path) if layout_path else None
 
     def period(self, b):
