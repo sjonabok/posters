@@ -24,10 +24,9 @@ def self_crop(im, margin):
 
 
 def web_name(stem):
-    """poster-bands-ikea50x70-a2-en-framed -> poster-bands-en: the site names
-    no frame or paper size."""
-    parts = stem.replace("-framed", "").split("-")
-    return "-".join([parts[0], parts[1], parts[-1]])
+    """poster-bands-ikea50x70-a2-en-framed -> poster-bands-50x70-a2-en: the
+    site names the frame and paper size, not the shop."""
+    return stem.replace("-framed", "").replace("-ikea", "-")
 
 
 def main():
