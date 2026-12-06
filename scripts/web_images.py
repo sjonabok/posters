@@ -23,6 +23,13 @@ def self_crop(im, margin):
                     min(im.width, box[2] + pad), min(im.height, box[3] + pad)))
 
 
+def web_name(stem):
+    """poster-bands-ikea50x70-a2-en-framed -> poster-bands-en: the site names
+    no frame or paper size."""
+    parts = stem.replace("-framed", "").split("-")
+    return "-".join([parts[0], parts[1], parts[-1]])
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("out_dir", help="folder with poster-*-framed.png")
@@ -37,7 +44,7 @@ def main():
         im = self_crop(Image.open(png).convert("RGB"), args.margin)
         if im.width > args.width:
             im = im.resize((args.width, round(im.height * args.width / im.width)), Image.LANCZOS)
-        dest = web / (png.stem.replace("-framed", "") + ".webp")
+        dest = web / (web_name(png.stem) + ".webp")
         im.save(dest, "WEBP", quality=args.quality, method=6)
         print(dest, f"{dest.stat().st_size // 1024} KB")
 
