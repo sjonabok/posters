@@ -1,0 +1,16 @@
+project:
+  type: website
+  output-dir: ../docs
+  resources:
+    - img/
+    - fonts/
+
+website:
+  title: "Sjónabók posters"
+
+format:
+  html:
+    minimal: true
+    page-layout: custom
+    css: posters.css
+    lang: en

@@ -21,6 +21,7 @@ best layout every --checkpoint seconds.
         --alphabets digitiser/patterns/alphabets --sheet motifs --time 600
 """
 import argparse
+import csv
 from pathlib import Path
 
 import posters as P
@@ -61,11 +62,18 @@ def main():
             # the one whose tallest column gives the largest cells
             ks = [args.band_columns] if args.band_columns else [k for k in (bands.columns - 1, bands.columns,
                                                                              bands.columns + 1) if k >= 2]
+            # warm start: the last run's columns, for the same number of columns
+            prev = {r["id"]: int(r["column"]) for r in read_csv(out / "bands.csv")}
+            ids = {b.p.id for b in bands.items}
+            prev = prev if set(prev) == ids else {}
             best = None
             for k in ks:
                 print(f"bands: {len(bands.items)} bands in {k} columns, Gurobi {args.time / len(ks):.0f} s", flush=True)
                 trial = out / f"bands-{k}.csv"
-                tall = BandPacker(bands.items_csv(), k).run(trial, args.time / len(ks))
+                start = prev if prev and max(prev.values()) + 1 == k else None
+                if start:
+                    print(f"bands: warm start from the last run ({k} columns)", flush=True)
+                tall = BandPacker(bands.items_csv(), k, start).run(trial, args.time / len(ks))
                 cell, length = bands.sized(k, tall - bands.band_gap, w, h)
                 print(f"bands: {k} columns: tallest {tall} cells, cell {cell:.3f} mm, {length} cells long", flush=True)
                 if best is None or cell > best[0]:
@@ -81,7 +89,21 @@ def main():
         print(f"{sheet}: {len(shapes)} charts, box {w:.0f}x{h:.0f} mm (h/w {h / w:.3f}), sheet width {width} cells",
               flush=True)
         search = MotifSearch(P.shape_items(shapes, ms), width, seed=args.seed, rainbow=args.rainbow)
-        search.run(out / f"{sheet}.csv", args.time, args.checkpoint)
+        rows = read_csv(out / f"{sheet}.csv")
+        if rows and rows[0].get("order"):
+            previous = {r["id"]: int(r["order"]) for r in rows}
+        else:   # an older layout without its order: read it top to bottom, left to right
+            ranked = sorted(rows, key=lambda r: (int(r["y"]), int(r["x"])))
+            previous = {r["id"]: k for k, r in enumerate(ranked)}
+        search.run(out / f"{sheet}.csv", args.time, args.checkpoint, previous)
+
+
+def read_csv(path):
+    """Rows of an earlier layout, or none."""
+    if not path.exists():
+        return []
+    with open(path, newline="", encoding="utf-8") as f:
+        return list(csv.DictReader(f))
 
 
 if __name__ == "__main__":

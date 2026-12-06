@@ -1,0 +1,68 @@
+---
+title: "Sjónabók posters"
+pagetitle: "Sjónabók posters"
+---
+
+```{=html}
+<script>if (window.self !== window.top) document.documentElement.classList.add("embedded");</script>
+<header class="top">
+  <div>
+    <h1 data-en="Sjónabók posters" data-is="Sjónabókarplaköt">Sjónabók posters</h1>
+    <p data-en="Posters from the ten Icelandic pattern manuscripts of Íslensk sjónabók, A2 for a 50×70 frame. Tap a poster to zoom, swipe for the next."
+       data-is="Plaköt úr tíu íslenskum mynsturhandritum Íslenskrar sjónabókar, A2 í 50×70 ramma. Smelltu á plakat til að stækka, strjúktu til að sjá það næsta.">Posters from the ten Icelandic pattern manuscripts of Íslensk sjónabók, A2 for a 50×70 frame. Tap a poster to zoom, swipe for the next.</p>
+  </div>
+  <div class="seg" role="group" aria-label="Language">
+    <button id="en" aria-pressed="true">English</button>
+    <button id="is" aria-pressed="false">Íslenska</button>
+  </div>
+</header>
+<main class="rail" id="rail"></main>
+<nav class="dots-nav">
+  <button id="prev" aria-label="Previous poster">‹</button>
+  <div class="dots" id="dots"></div>
+  <button id="next" aria-label="Next poster">›</button>
+</nav>
+<p class="credit" data-en="Originals: Þjóðminjasafn Íslands, Reykjavík, and Nationalmuseet, Copenhagen (public domain). Arrangement CC BY 4.0 Helga Ingimundardóttir. HiDef Textiles, University of Iceland."
+   data-is="Frumrit: Þjóðminjasafn Íslands og Nationalmuseet, Kaupmannahöfn (almenningseign). Uppsetning CC BY 4.0 Helga Ingimundardóttir. HiDef textíll, Háskóli Íslands.">Originals: Þjóðminjasafn Íslands, Reykjavík, and Nationalmuseet, Copenhagen (public domain). Arrangement CC BY 4.0 Helga Ingimundardóttir. HiDef Textiles, University of Iceland.</p>
+<script>
+{
+const P = [
+  {k: "bands",
+   en: ["Bands", "Every border, edging and upright band that repeats, laid flat, one colour per manuscript."],
+   is: ["Bekkir", "Allir bekkir sem endurtaka sig, lagðir flatir, einn litur fyrir hvert handrit."]},
+  {k: "motifs",
+   en: ["Motifs", "Every motif and rosette, each at its own size, packed with the colours in time order."],
+   is: ["Mynstur", "Öll mynstur og rósir, hvert í sinni stærð, þétt raðað með litina í tímaröð."]},
+  {k: "alphabets",
+   en: ["Alphabets", "Every alphabet sheet, whole."],
+   is: ["Stafróf", "Allar stafrófssíður, heilar."]}
+];
+let lang = new URLSearchParams(location.search).get("lang") === "is" ? "is" : "en";
+const rail = document.getElementById("rail"), dots = document.getElementById("dots");
+function render() {
+  rail.innerHTML = P.map((p, i) => `<section class="slide" id="s${i}"><figure><img src="img/poster-${p.k}-50x70-a2-${lang}.webp" alt="${p[lang][0]}" width="900" height="1227" loading="${i ? "lazy" : "eager"}"></figure><h2>${p[lang][0]}</h2><p>${p[lang][1]}</p></section>`).join("");
+  dots.innerHTML = P.map(() => "<span></span>").join("");
+  for (const el of document.querySelectorAll("[data-en]")) el.textContent = el.dataset[lang];
+  mark();
+}
+function current() { const w = rail.scrollLeft + rail.clientWidth / 2; let best = 0, dist = 1e9;
+  [...rail.children].forEach((c, i) => { const d = Math.abs(c.offsetLeft + c.offsetWidth / 2 - w); if (d < dist) { dist = d; best = i; } }); return best; }
+function mark() { const c = current(); [...dots.children].forEach((d, i) => d.classList.toggle("on", i === c)); }
+function go(i) { const s = rail.children[Math.max(0, Math.min(P.length - 1, i))]; if (s) rail.scrollTo({left: s.offsetLeft - (rail.clientWidth - s.offsetWidth) / 2, behavior: "smooth"}); }
+function setLang(l) { const keep = current(); lang = l;
+  for (const b of ["en", "is"]) document.getElementById(b).setAttribute("aria-pressed", String(b === l));
+  document.documentElement.lang = l; render(); const s = rail.children[keep]; rail.scrollLeft = s.offsetLeft - (rail.clientWidth - s.offsetWidth) / 2; }
+document.getElementById("en").addEventListener("click", () => setLang("en"));
+document.getElementById("is").addEventListener("click", () => setLang("is"));
+document.getElementById("prev").addEventListener("click", () => go(current() - 1));
+document.getElementById("next").addEventListener("click", () => go(current() + 1));
+rail.addEventListener("scroll", () => requestAnimationFrame(mark), {passive: true});
+rail.addEventListener("click", e => { const f = e.target.closest("figure"); if (f) f.classList.toggle("zoom"); });
+document.addEventListener("keydown", e => { if (e.key === "ArrowLeft") go(current() - 1); if (e.key === "ArrowRight") go(current() + 1); });
+setLang(lang);
+// tell the page around the iframe how tall this is (Explore sets the iframe height)
+function tell() { if (window.self !== window.top) parent.postMessage({sjonabokPosters: document.documentElement.scrollHeight}, "*"); }
+new ResizeObserver(tell).observe(document.body);
+}
+</script>
+```

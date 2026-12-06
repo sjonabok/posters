@@ -1,54 +1,35 @@
-# Sjónabók posters (private)
+# Sjónabók posters
 
-Print-ready posters set from Íslensk sjónabók, and the layout optimisation
-(Gurobi) behind the overview sheets on the
-[Explore page](https://sjonabok.github.io/explore.html).
-
-The charts come from [sjonabok/data](https://github.com/sjonabok/data) (submodule `data/`,
-which pins every dataset repo at `data/<id>`). The public digitiser,
-[sjonabok/digitiser](https://github.com/sjonabok/digitiser) (submodule `digitiser/`), supplies
-the code that assembles and measures them. This repository is private: the print
-PDFs stay here, and only web-friendly pictures of the posters go on the site.
-
-## The posters
-
-Three posters, each in English and Icelandic: **bands**, **motifs** (motifs,
-rosettes and one-off bands at their own size) and **alphabets** (whole alphabet
-sheets). Motifs and alphabets are packed to the shape of the space between the
-poster's header and footer (about 34x32 cm on the A2) by `make layouts`; the
-layouts are committed in `layouts/`. Without them the posters use a quick packing.
-
-## The band poster
-
-Every band that repeats in the ten Icelandic manuscripts, laid flat and repeated
-to 116 stitches, packed into columns so each manuscript ends about level. One
-colour per manuscript, numbered in time order from the top (`digitiser/gallery/map/manuscripts.csv`).
-Title "Sjónabók", a line on what a sjónabók is, legend, caption and credit, in
-English and Icelandic.
-
-- Default format `ikea50x70-a2`: an A2 sheet for an IKEA 50x70 frame with its own
-  white mount (opening about 39x49 cm). The card hides the paper's edge.
-- One equal margin from the mount edge on all four sides; the artwork runs 5 mm
-  under the card, and grey corner ticks under the card mark the opening.
-- Bands with several kinds of stitch: `MULTI=cyclic` (default) keeps the main
-  stitch in the manuscript's colour and gives the others the colours next to it
-  in the cycle (+1, -1, then +-2 so + and - cover about as many cells);
-  `MULTI=shades` uses lighter shades of the manuscript's colour.
+Posters from the ten Icelandic pattern manuscripts of Íslensk sjónabók: **bands**,
+**motifs** and **alphabets**, each in English and Icelandic, on A2 for a 50x70 frame
+with its own mount. They are shown at <https://sjonabok.github.io/posters/>, which
+the [Explore page](https://sjonabok.github.io/explore.html) embeds.
 
 ## Make
 
-    make all                          # layouts (long) + posters + mock-ups + web previews
-    make init                         # digitiser/, data/ and the datasets in it (never --recursive)
-    make layouts LAYOUT_TIME=3600     # bands: Gurobi; motifs, alphabets: local search -> layouts/
-    make posters                      # out/poster-<sheet>-<format>-<lang>.pdf + .png
-    make mockups                      # out/...-framed.png, a drawn black frame with mount
-    make web SITE=../sjonabok.github.io   # WebP previews into the site's img/posters
-    make overview                     # Explore page overview layouts -> digitiser/gallery/layout/
+    make init      # fetch digitiser/ and data/ (the 50 dataset repos)
+    make all       # everything: layouts (long), posters, mock-ups, poster page
+    make posters   # print PDFs + PNGs from the committed layouts -> out/
+    make pages     # mock-ups -> WebP in site/img -> poster page (Quarto) -> docs/
 
-Options: `FORMATS`, `LANGS`, `MULTI`, `DPI`, `JOST` (the site's Jost WOFF2;
-Helvetica without it), `MOCKUP_PHOTO`.
+Longer or shorter layout runs: `make all LAYOUT_TIME=7200` (seconds per poster;
+each run carries on from the last layout). One poster only: `make sheet-motifs`.
+
+## What is in git
+
+- `layouts/*.csv`: the solved layouts (bands: column per band; motifs and
+  alphabets: x, y and packing order). Commit these after a run.
+- `site/`: the poster page (Quarto) and its WebP mock-ups in `site/img`. Commit
+  the pictures after `make web`. GitHub Actions renders the page and publishes it
+  on every push to main (`.github/workflows/pages.yml`); `docs/` is only a local preview.
+- Not in git: the PDFs and full-size PNGs in `out/`; `make posters` remakes them.
+
+## Needs
+
+Python with `requirements.txt` (`gurobipy` and a Gurobi licence for the band
+layout; without it the bands use a quick packing), Quarto for `make pages`.
 
 ## Rights
 
 Originals public domain (Þjóðminjasafn Íslands; N.453.a at Nationalmuseet).
-Poster arrangement CC BY 4.0, Helga Ingimundardóttir, Háskóli Íslands (HiDef Textiles).
+Arrangement CC BY 4.0 Helga Ingimundardóttir. HiDef Textiles, University of Iceland.

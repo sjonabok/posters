@@ -2,3 +2,5 @@ out/
 build/
 __pycache__/
 *.pyc
+docs/
+site/.quarto/
