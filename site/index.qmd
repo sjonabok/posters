@@ -60,6 +60,9 @@ rail.addEventListener("scroll", () => requestAnimationFrame(mark), {passive: tru
 rail.addEventListener("click", e => { const f = e.target.closest("figure"); if (f) f.classList.toggle("zoom"); });
 document.addEventListener("keydown", e => { if (e.key === "ArrowLeft") go(current() - 1); if (e.key === "ArrowRight") go(current() + 1); });
 setLang(lang);
+// tell the page around the iframe how tall this is (Explore sets the iframe height)
+function tell() { if (window.self !== window.top) parent.postMessage({sjonabokPosters: document.documentElement.scrollHeight}, "*"); }
+new ResizeObserver(tell).observe(document.body);
 }
 </script>
 ```
