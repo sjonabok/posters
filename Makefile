@@ -16,7 +16,8 @@
 # make posters  : bands, motifs and alphabets posters, vector PDF + PNG preview
 #                 per format and language -> out/
 # make mockups  : each poster in a drawn frame with a white mount -> out/
-# make web      : WebP copies of the framed posters into the site's img/posters
+# make web      : WebP copies of the framed posters into site/img
+# make pages    : web, then the poster page (Quarto) into docs/ for GitHub Pages
 # make overview : optimise the Explore page's overview layouts (bands: Gurobi,
 #                 needs gurobipy and a licence; motifs: local search) and write
 #                 them into digitiser/gallery/layout/ (commit them there by PR)
@@ -44,8 +45,11 @@ BAND_COLUMNS ?=
 BANDCOLS = $(if $(BAND_COLUMNS),--band-columns $(BAND_COLUMNS))
 DPI ?= 72
 JOST ?= $(SITE)/styles/jost/jost-latin-wght-normal.woff2
-WEB ?= $(SITE)/img/posters
-WEB_WIDTH ?= 900
+# web pictures go to this repo's own page (site/, rendered into docs/ for
+# GitHub Pages: https://sjonabok.github.io/posters/), which the Explore page
+# of sjonabok.github.io shows in an iframe
+WEB ?= site/img
+WEB_WIDTH ?= 1400
 # MOCKUP_PHOTO=<frame photo with an empty grey opening> also pastes the English
 # poster into that photo (keep the photo out of the repository)
 MOCKUP_FORMAT ?= ikea50x70-a2
@@ -80,11 +84,18 @@ mockups: posters
 web: mockups
 	python3 scripts/web_images.py $(OUT) $(WEB) --width $(WEB_WIDTH)
 
+# make pages: the swipe gallery (site/index.qmd) with the web pictures -> docs/
+pages: web render
+
+render:
+	quarto render site
+
 # all: the three sheets side by side (one job each): each lays out its poster
 # and draws it (PDF, PNG, mock-up, web picture) as soon as its layout is done,
 # so the motif and alphabet posters do not wait for Gurobi on the bands
 all: patterns
 	"$(MAKE)" -j $(words $(SHEETS)) $(addprefix sheet-,$(SHEETS))
+	"$(MAKE)" render
 
 sheet-%:
 	python3 scripts/poster_layout.py $(CHARTS) layouts --sheet $* \
@@ -104,4 +115,4 @@ overview: patterns
 clean:
 	rm -rf $(OUT) build
 
-.PHONY: all init patterns layouts posters mockups web overview clean
+.PHONY: all init patterns layouts posters mockups web pages render overview clean

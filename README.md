@@ -1,4 +1,4 @@
-# Sjónabók posters (private)
+# Sjónabók posters
 
 Print-ready posters set from Íslensk sjónabók, and the layout optimisation
 (Gurobi) behind the overview sheets on the
@@ -7,13 +7,15 @@ Print-ready posters set from Íslensk sjónabók, and the layout optimisation
 The charts come from [sjonabok/data](https://github.com/sjonabok/data) (submodule `data/`,
 which pins every dataset repo at `data/<id>`). The public digitiser,
 [sjonabok/digitiser](https://github.com/sjonabok/digitiser) (submodule `digitiser/`), supplies
-the code that assembles and measures them. This repository is private: the print
-PDFs stay here, and only web-friendly pictures of the posters go on the site.
+the code that assembles and measures them. Web pictures of the posters
+are shown on this repository's own page, <https://sjonabok.github.io/posters/> (`site/`,
+rendered by Quarto into `docs/`: GitHub Pages serves main `/docs`), which the Explore page
+embeds in an iframe. The print PDFs are made with `make posters` (in `out/`, not committed).
 
 ## The posters
 
-Three posters, each in English and Icelandic: **bands**, **motifs** (motifs,
-rosettes and one-off bands at their own size) and **alphabets** (whole alphabet
+Three posters, each in English and Icelandic: **bands**, **motifs** (motifs and
+rosettes at their own size) and **alphabets** (whole alphabet
 sheets). Motifs and alphabets are packed to the shape of the space between the
 poster's header and footer (about 34x32 cm on the A2) by `make layouts`; the
 layouts are committed in `layouts/`. Without them the posters use a quick packing.
@@ -21,7 +23,7 @@ layouts are committed in `layouts/`. Without them the posters use a quick packin
 ## The band poster
 
 Every band that repeats in the ten Icelandic manuscripts, laid flat and repeated
-to 116 stitches, packed into columns so each manuscript ends about level. One
+as far as the cell size allows (at least two repeats of the widest band), packed into columns so each manuscript ends about level. One
 colour per manuscript, numbered in time order from the top (`digitiser/gallery/map/manuscripts.csv`).
 Title "Sjónabók", a line on what a sjónabók is, legend, caption and credit, in
 English and Icelandic.
@@ -42,7 +44,8 @@ English and Icelandic.
     make layouts LAYOUT_TIME=3600     # bands: Gurobi; motifs, alphabets: local search -> layouts/
     make posters                      # out/poster-<sheet>-<format>-<lang>.pdf + .png
     make mockups                      # out/...-framed.png, a drawn black frame with mount
-    make web SITE=../sjonabok.github.io   # WebP previews into the site's img/posters
+    make web                          # WebP pictures into site/img
+    make pages                        # web + the poster page (Quarto) into docs/
     make overview                     # Explore page overview layouts -> digitiser/gallery/layout/
 
 Options: `FORMATS`, `LANGS`, `MULTI`, `DPI`, `JOST` (the site's Jost WOFF2;
