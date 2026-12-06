@@ -1,9 +1,13 @@
 # Sjónabók posters
 
 Posters from the ten Icelandic pattern manuscripts of Íslensk sjónabók: **bands**,
-**motifs** and **alphabets**, each in English and Icelandic, on A2 for a 50x70 frame
-with its own mount. They are shown at <https://sjonabok.github.io/posters/>, which
+**motifs** and **alphabets**, each in English and Icelandic. They are shown at
+<https://sjonabok.github.io/posters/>, which
 the [Explore page](https://sjonabok.github.io/explore.html) embeds.
+
+The `noora-a2` format fills a 42x59.4 cm A2 frame without a mount. Run
+`make all FORMATS=noora-a2` for the full-sheet poster set; the band layout uses
+six columns by default.
 
 ## Make
 

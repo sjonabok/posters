@@ -76,6 +76,12 @@ class Format:
 
 
 FORMATS = {
+    # A full A2 print for a 42x59.4 cm frame without a mount. The paper fills
+    # the visible opening, so the artwork uses the whole sheet and has no
+    # mount bleed or crop marks. The mock-up uses a slim black aluminium rim.
+    "noora-a2": Format("noora-a2", (420, 594), (420, 594), 0,
+                       "Full A2 print for a 42x59.4 cm black frame without a mount",
+                       frame=(440, 614), card=(420, 594)),
     # IKEA RÖDALM 61x91 cm comes with a mount for a 50x70 cm picture,
     # opening 49x69 cm. An A1 sheet (59.4x84.1) fits the frame, and the card
     # (6 cm at the sides, 11 cm top and bottom) hides its white margin.

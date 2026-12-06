@@ -19,8 +19,7 @@ button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .rail::-webkit-scrollbar{display:none}
 .slide{flex:0 0 min(100%,560px);scroll-snap-align:center;display:flex;flex-direction:column;gap:10px}
 .slide figure{margin:0;background:var(--card);border-radius:6px;overflow:auto;max-height:78vh}
-.slide img{display:block;width:100%;height:auto;cursor:zoom-in}
-.slide figure.zoom img{width:280%;max-width:none;cursor:zoom-out}
+.slide img{display:block;width:100%;height:auto}
 .slide h2{font-weight:500;font-size:19px;margin:0}
 .slide p{margin:0;color:var(--soft);font-size:15px}
 .slide p.cell{font-size:12px;opacity:.75;margin-top:-6px}

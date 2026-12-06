@@ -28,7 +28,8 @@ DATA ?= $(CURDIR)/data
 # the site checkout (sjonabok/sjonabok.github.io), next to this one
 SITE ?= $(firstword $(wildcard ../gallery ../sjonabok.github.io) ../sjonabok.github.io)
 OUT ?= out
-# Formats (scripts/posters.py FORMATS): ikea50x70-a2 = A2 sheet for an IKEA
+# Formats (scripts/posters.py FORMATS): noora-a2 = full A2 print in a
+# 42x59.4 frame without a mount; ikea50x70-a2 = A2 sheet for an IKEA
 # 50x70 frame with its own mount (opening about 39x49 cm); rodalm-a1 = A1 for
 # RÖDALM 61x91 with its own mount (49x69); a2 = A2 for a mount cut to 40x56.3;
 # 50x70 = 50x70 cm print for RÖDALM's mount.
@@ -41,7 +42,7 @@ MULTI ?= cyclic
 # Columns of bands: empty = the number that gives the largest cells (bands as
 # long as the cell size allows, at least two repeats of the widest band);
 # make layouts tries Gurobi on that number and its neighbours
-BAND_COLUMNS ?=
+BAND_COLUMNS ?= 6
 BANDCOLS = $(if $(BAND_COLUMNS),--band-columns $(BAND_COLUMNS))
 DPI ?= 72
 JOST ?= $(SITE)/styles/jost/jost-latin-wght-normal.woff2
