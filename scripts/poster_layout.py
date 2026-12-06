@@ -89,7 +89,12 @@ def main():
         print(f"{sheet}: {len(shapes)} charts, box {w:.0f}x{h:.0f} mm (h/w {h / w:.3f}), sheet width {width} cells",
               flush=True)
         search = MotifSearch(P.shape_items(shapes, ms), width, seed=args.seed, rainbow=args.rainbow)
-        previous = {r["id"]: int(r["order"]) for r in read_csv(out / f"{sheet}.csv") if r.get("order")}
+        rows = read_csv(out / f"{sheet}.csv")
+        if rows and rows[0].get("order"):
+            previous = {r["id"]: int(r["order"]) for r in rows}
+        else:   # an older layout without its order: read it top to bottom, left to right
+            ranked = sorted(rows, key=lambda r: (int(r["y"]), int(r["x"])))
+            previous = {r["id"]: k for k, r in enumerate(ranked)}
         search.run(out / f"{sheet}.csv", args.time, args.checkpoint, previous)
 
 
