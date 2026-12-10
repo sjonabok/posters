@@ -602,6 +602,8 @@ class Poster:
 
     # layout in window mm, origin at the window's lower-left corner
     TITLE = 30      # title size (em, mm) at the design width
+    MARGIN = 15     # margin on all four sides (mm at the design width; was 30)
+    GAP = 4         # least space above and below the patterns (was 9)
     CAP = 0.70      # Jost cap height, share of the em
 
     def layout(self, fmt):
@@ -628,11 +630,11 @@ class Poster:
         patterns: box_w x room mm (see box())."""
         W, H = fmt.window
         k = W / self.DESIGN_WIDTH
-        m = 30 * k
+        m = self.MARGIN * k
         L = dict(k=k, W=W, H=H, m=m, left=m, right=W - m)
         header = self.CAP * self.TITLE * k + 23 * k               # cap line to the rule
         footer_top = self.footer_height(L)                        # rule above the legend to the last baseline
-        gap_min = 9 * k
+        gap_min = self.GAP * k
         room = H - 2 * m - header - footer_top - 2 * gap_min
         L.update(header=header, footer_top=footer_top, gap_min=gap_min, room=room, box_w=W - 2 * m)
         return L
@@ -791,26 +793,35 @@ class Poster:
         c.setStrokeColor(INK)
         c.setLineWidth(0.35 * k)
         c.line(x0, L["footer_rule"], right, L["footer_rule"])
-        # legend: two rows of five
-        per_row, col_w = 5, width / 5
+        # legend: one row, one column per manuscript on the sheet; the text
+        # shrinks (all entries alike) when the widest line does not fit
+        used = self.used()
+        col_w = width / max(1, len(used))
         sw = 9 * k
-        for i, r in enumerate(self.used()):             # number and colour stay those of all ten
-            gx = x0 + (i % per_row) * col_w
-            gy = y - 9 * k - (i // per_row) * 27 * k
+        lines = []
+        for r in used:
+            nb = self.block.count(r["source"])
+            lines.append((r["id"], self.words["item"].format(when=self.words.when(r), n=nb,
+                                                             noun=self.words.items(self.sheet)),
+                          self.words.place(r)))
+        room = col_w - sw - 3 * k - 2 * k
+        widest = max([pdfmetrics.stringWidth(a, self.fonts["medium"], 5.0 * k) for a, _, _ in lines]
+                     + [pdfmetrics.stringWidth(t, self.fonts["light"], 4.0 * k) for _, b, cc in lines for t in (b, cc)]
+                     + [1e-6])
+        f = min(1.0, room / widest)
+        for i, (r, (name, item, place)) in enumerate(zip(used, lines)):   # number and colour stay those of all ten
+            gx = x0 + i * col_w
+            gy = y - 9 * k
             c.setFillColor(HexColor(r["color"]))
             c.rect(gx, gy - sw + 4 * k, sw, sw, stroke=0, fill=1)
             self.text(c, gx + sw / 2, gy - sw / 2 + 2.4 * k, str(r["no"]), self.fonts["semibold"],
                       4.4 * k, align="center", color=HexColor("#ffffff"))
             tx = gx + sw + 3 * k
-            self.text(c, tx, gy, r["id"], self.fonts["medium"], 5.0 * k)
-            nb = self.block.count(r["source"])
-            self.text(c, tx, gy - 6.0 * k, self.words["item"].format(when=self.words.when(r), n=nb,
-                                                                     noun=self.words.items(self.sheet)),
-                      self.fonts["light"], 4.0 * k, color=GREY)
-            place = self.words.place(r)
-            self.text(c, tx, gy - 11.2 * k, place, self.fonts["light"], 4.0 * k, color=GREY)
+            self.text(c, tx, gy, name, self.fonts["medium"], 5.0 * k * f)
+            self.text(c, tx, gy - 6.0 * k * f, item, self.fonts["light"], 4.0 * k * f, color=GREY)
+            self.text(c, tx, gy - 11.2 * k * f, place, self.fonts["light"], 4.0 * k * f, color=GREY)
         # caption and credit
-        cy = y - 70 * k
+        cy = y - 9 * k - 11.2 * k * f - 22.8 * k              # as far below the legend as before
         caption = self.words["caption"][self.sheet].format(length=getattr(self.block, "length", self.length)) + self.words["order"] + self.words[self.multi]
         cy = self.paragraph(c, x0, cy, width, caption, self.fonts["regular"], 4.4 * k, 6.4 * k)
         credit = self.words["credit"]

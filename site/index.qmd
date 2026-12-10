@@ -28,13 +28,13 @@ pagetitle: "Sjónabók posters"
 {
 // cell: printed cell size in mm, from the "cell" line posters.py prints (update with new layouts)
 const P = [
-  {k: "bands", cell: 0.431,
+  {k: "bands", cell: 0.495,
    en: ["Bands", "Every border, edging and upright band that repeats, laid flat, one colour per manuscript."],
    is: ["Bekkir", "Allir bekkir sem endurtaka sig, lagðir flatir, einn litur fyrir hvert handrit."]},
-  {k: "motifs", cell: 0.381,
+  {k: "motifs", cell: 0.422,
    en: ["Motifs", "Every motif and rosette, each at its own size, packed with the colours in time order."],
    is: ["Mynstur", "Öll mynstur og rósir, hvert í sinni stærð, þétt raðað með litina í tímaröð."]},
-  {k: "alphabets", cell: 0.912,
+  {k: "alphabets", cell: 0.993,
    en: ["Alphabets", "Every alphabet sheet, whole."],
    is: ["Stafróf", "Allar stafrófssíður, heilar."]}
 ];

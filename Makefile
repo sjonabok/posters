@@ -33,7 +33,7 @@ OUT ?= out
 # 50x70 frame with its own mount (opening about 39x49 cm); rodalm-a1 = A1 for
 # RÖDALM 61x91 with its own mount (49x69); a2 = A2 for a mount cut to 40x56.3;
 # 50x70 = 50x70 cm print for RÖDALM's mount.
-FORMATS ?= ikea50x70-a2
+FORMATS ?= noora-a2
 LANGS ?= en is
 # Bands with several kinds of stitch: cyclic = main stitch in the manuscript's
 # colour, the others in the colours next to it (+1, -1, then +-2 balancing the
